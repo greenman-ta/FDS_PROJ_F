@@ -1,0 +1,163 @@
+import math
+import torch
+from pathlib import Path
+
+from scripts.evaluate_loss import SEQUENCES, SEQ_LEN
+from train import (
+    MemmapTokenLoader,
+    choose_device,
+    choose_dtype,
+    evaluate,
+    load_metadata,
+    sha256_file,
+)
+
+from validation_reference import (TOKENIZER_SHA256,verify_tokenizer_reference,)
+from model import MiniPLE, MiniPLEConfig
+
+def italian_validation_files(data_dir: Path) -> tuple[Path, str]:
+    """Validate the prepared Italian holdout and original tokenizer."""
+    data_dir = Path(data_dir)
+    metadata = load_metadata(data_dir)
+
+    tokenizer_sha256 = verify_tokenizer_reference(
+        data_dir / "tokenizer.json"
+    )
+    if metadata["tokenizer"]["sha256"] != tokenizer_sha256:
+        raise ValueError("Tokenizer metadata does not match the file.")
+
+    if metadata["packing"]["dtype"] != "uint16":
+        raise ValueError("Expected uint16 token files.")
+
+    path = data_dir / "val_it.bin"
+    tokens = metadata["files"]["val_it.bin"]
+
+    if tokens < SEQUENCES * SEQ_LEN + 1:
+        raise ValueError("Italian validation is too short.")
+
+    if path.stat().st_size != tokens * 2:
+        raise ValueError("Validation file size does not match metadata.")
+
+    validation_sha256 = sha256_file(path)
+    if validation_sha256 != metadata["file_sha256"]["val_it.bin"]:
+        raise ValueError("Validation hash does not match metadata.")
+
+    return path, validation_sha256
+
+def evaluate_italian_loss(
+    model,
+    data_dir: Path,
+    batch_size: int = 4,
+    dtype: torch.dtype | None = None,
+) -> dict:
+    """Evaluate Italian next-token loss using the original scoring routine."""
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive.")
+
+    if model.cfg.vocab_size != 32768 or model.cfg.max_seq_len != SEQ_LEN:
+        raise ValueError("Expected vocabulary 32768 and context 2048.")
+
+    validation_path, validation_sha256 = italian_validation_files(data_dir)
+
+    device = next(model.parameters()).device
+    if dtype is None:
+        dtype = choose_dtype("auto", device)
+
+    if device.type == "cpu" and dtype != torch.float32:
+        raise ValueError("CPU evaluation requires float32.")
+
+    batch_size = min(batch_size, SEQUENCES)
+    loader = MemmapTokenLoader(
+        path=validation_path,
+        batch_size=batch_size,
+        seq_len=SEQ_LEN,
+        device=device,
+        seed=1387,
+    )
+
+    loss = evaluate(
+        model=model,
+        loader=loader,
+        sequences=SEQUENCES,
+        device=device,
+        dtype=dtype,
+    )
+
+    if not math.isfinite(loss):
+        raise ValueError("Non-finite Italian validation loss.")
+
+    return {
+        "loss": loss,
+        "perplexity": math.exp(loss),
+        "full_vocabulary": True,
+        "sequences": SEQUENCES,
+        "sequence_length": SEQ_LEN,
+        "validation_tokens": SEQUENCES * SEQ_LEN,
+        "validation_sha256": validation_sha256,
+        "batch_size": batch_size,
+        "device": str(device),
+        "dtype": str(dtype),
+    }
+
+def evaluate_italian_checkpoint(
+    checkpoint: Path,
+    data_dir: Path,
+    batch_size: int = 4,
+    device_spec: str = "auto",
+    dtype_spec: str = "auto",
+) -> dict:
+    """Load a trusted checkpoint and evaluate Italian validation loss."""
+    checkpoint = Path(checkpoint).expanduser().resolve()
+
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive.")
+    if dtype_spec not in {"auto", "bf16", "fp16", "fp32"}:
+        raise ValueError("Unsupported dtype.")
+    if not checkpoint.is_file():
+        raise FileNotFoundError(checkpoint)
+
+    # Check local artifacts before accessing the accelerator.
+    italian_validation_files(data_dir)
+    checkpoint_sha256 = sha256_file(checkpoint)
+
+    device = choose_device(device_spec)
+    dtype = choose_dtype(dtype_spec, device)
+    if device.type == "cpu" and dtype != torch.float32:
+        raise ValueError("CPU evaluation requires float32.")
+
+    torch.set_float32_matmul_precision("high")
+
+    # Only load instructor or self-produced checkpoints.
+    state = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    config = MiniPLEConfig.from_checkpoint(state["model_config"])
+
+    if config.vocab_size != 32768 or config.max_seq_len != SEQ_LEN:
+        raise ValueError("Expected vocabulary 32768 and context 2048.")
+
+    config.attn_backend = "flash" if device.type == "cuda" else "sdpa"
+    config.loss_backend = "liger" if device.type == "cuda" else "chunked"
+    config.gradient_checkpointing = False
+
+    model = MiniPLE(config)
+    model.load_state_dict(state["model"], strict=True)
+    completed_steps = int(state["step"]) + 1
+    del state
+
+    model.to(device).eval()
+
+    report = evaluate_italian_loss(
+        model=model,
+        data_dir=data_dir,
+        batch_size=batch_size,
+        dtype=dtype,
+    )
+    report.update({
+        "checkpoint": str(checkpoint),
+        "checkpoint_sha256": checkpoint_sha256,
+        "step": completed_steps,
+        "tokenizer_sha256": TOKENIZER_SHA256,
+        "torch_version": torch.__version__,
+        "attention_backend": config.attn_backend,
+        "loss_backend": config.loss_backend,
+    })
+    return report

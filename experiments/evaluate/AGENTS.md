@@ -1,0 +1,15 @@
+# Evaluation and analysis collaborator scope — MiniPLE Track F
+
+Read the repository-root AGENTS.md, then docs/team/README.md, PROJECT_STATE.json, CONTRACTS.md, REUSE_MAP.md and TASK_EVALUATION_ANALYSIS.md (all under docs/team).
+
+Your exclusive source/config/test write area is **experiments/evaluate/**. Put new analysis modules in experiments/evaluate/analysis/, your protocol in configs/, tests in tests/, and final small report assets in reports/ within that area. Generated artifacts may use your own fresh runs/ directory or temporary test directories; never modify another attempt's artifacts. Branch: codex/evaluation-analysis. Inspect actual source/HEAD/status first.
+
+Do not edit experiments/training/, preparation scripts, experiments/run_evaluation.py, root model/trainer/scorers, shared docs or dependencies. The existing public CLI experiments/run_evaluation.py is owned by Daniele and must be retained. Do not create experiments/evaluate/run.py or rebuild/migrate the CLI. Supply only the minimal added arguments/forwarding in CLI_INTEGRATION.md for Daniele to integrate on his Mac. Reuse existing evaluation.py, italian_loss.py, italian_benchmarks.py and official scorer interfaces. Do not duplicate the scoring implementation.
+
+Preserve original EN scoring and fixed IT task definitions/prompts/metrics/revisions, including the documented ARC preprocessing behavior. Add explicit IT dev/test selection and declared target coverage. Keep the final test out of tuning/selection. Benchmark protocol: full, zero-shot, batch 8; benchmark batch does not determine CE/training batch. BPB and bootstrap are removed from scope.
+
+Use the checkpoint registry and actual CPT token counts to aggregate original/A/B results. Preserve raw outputs and distinguish completed, failed and partial attempts. Do not infer completion or exposure from filenames alone. English legacy training_tokens can be derived from step geometry rather than actual partial-step exposures: follow CONTRACTS.md.
+
+Write English comments/docstrings. Use small offline fixtures for new logic where possible. Do not launch large downloads, full model evaluations/training or GPU rental from this handoff alone. Coordinate expensive executions and shared interface changes with Daniele. Do not modify the training collaborator's code to manufacture compatible results.
+
+Confirmed cadence: loss-only IT-dev/frozen-EN monitoring every 10M targets, permanent checkpoints every 150M (10 per run), reserved test on original/final A/B only. Reuse existing evaluate_italian_loss for in-memory IT and train.evaluate for EN; monitoring.py is a thin coordinator, not a second loss implementation. Deliver monitoring.py first (milestone M1): the training collaborator depends on it. You also own the CPU-only tokenizer statistics in analysis/tokenizer_stats.py. docs/team/ is handed over by Daniele outside GitHub: keep it untracked (.git/info/exclude) and never commit it. Daniele merges both branches and runs CPU tests on his Mac, then executes all GPU jobs on Vast.
