@@ -1,0 +1,19 @@
+{
+  "protocol_id": "track-f-evaluation-v1",
+  "ce_batch_size": 4,
+  "ce_dtype": "auto",
+  "it_dev_targets": "all",
+  "english_frozen_targets": 262144,
+  "monitor_every_tokens": 10000000,
+  "checkpoint_every_tokens": 150000000,
+  "checkpoint_selection": {
+    "metric": "it_dev_loss",
+    "mode": "min"
+  },
+  "evaluation": {
+    "baseline": true,
+    "run_a": true,
+    "run_b": true,
+    "italian_test_only_at_final_evaluation": true
+  }
+}

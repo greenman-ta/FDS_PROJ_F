@@ -17,6 +17,11 @@ def fake_data(monkeypatch, tmp_path):
     it_dir = tmp_path / "italian"
     en_dir.mkdir()
     it_dir.mkdir()
+    monkeypatch.setattr(
+        monitoring,
+        "load_metadata",
+        lambda path: {"files": {"val_it.bin": 2052}},
+    )
 
     calls = []
 
@@ -184,4 +189,50 @@ def test_monitoring_rejects_invalid_protocol(fake_data):
                 "protocol_id": "test-v1",
                 "ce_batch_size": 0,
             },
+        )
+
+def test_monitoring_with_project_protocol(fake_data):
+    """The real project protocol must work with the monitoring API."""
+    from experiments.evaluate.protocol import load_protocol
+
+    en_dir, it_dir, calls = fake_data
+    model = TinyModel()
+
+    protocol = load_protocol()
+
+    result = monitoring.evaluate_training_losses(
+        model,
+        english_data_dir=en_dir,
+        italian_data_dir=it_dir,
+        protocol=protocol,
+    )
+
+    assert result["en"]["protocol_id"] == protocol["protocol_id"]
+    assert result["it"]["protocol_id"] == protocol["protocol_id"]
+
+    assert result["en"]["evaluated_targets"] == 262144
+    assert result["en"]["split"] == "frozen"
+    assert result["it"]["split"] == "dev"
+
+    assert [entry[0] for entry in calls] == [
+        "loader",
+        "english",
+        "italian",
+    ]
+
+def test_monitoring_rejects_invalid_full_protocol(fake_data):
+    from experiments.evaluate.protocol import load_protocol
+
+    en_dir, it_dir, _ = fake_data
+    model = TinyModel()
+
+    protocol = load_protocol()
+    protocol["english_frozen_targets"] = 100000
+
+    with pytest.raises(ValueError, match="English frozen coverage"):
+        monitoring.evaluate_training_losses(
+            model,
+            english_data_dir=en_dir,
+            italian_data_dir=it_dir,
+            protocol=protocol,
         )

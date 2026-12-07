@@ -167,6 +167,7 @@ def evaluate_italian_checkpoint(
     batch_size: int = 4,
     device_spec: str = "auto",
     dtype_spec: str = "auto",
+    target_count: int | None = None,
 ) -> dict:
     """Load a trusted checkpoint and evaluate Italian validation loss."""
     checkpoint = Path(checkpoint).expanduser().resolve()
@@ -212,6 +213,7 @@ def evaluate_italian_checkpoint(
         data_dir=data_dir,
         batch_size=batch_size,
         dtype=dtype,
+        target_count=target_count,
     )
     report.update({
         "checkpoint": str(checkpoint),

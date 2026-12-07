@@ -89,6 +89,7 @@ def evaluate_losses(
     batch_size: int = 4,
     device_spec: str = "auto",
     dtype_spec: str = "auto",
+    italian_target_count: int | None = None,
 ) -> dict:
     """Evaluate English and Italian loss with matching execution settings."""
     if batch_size < 1:
@@ -141,6 +142,7 @@ def evaluate_losses(
                     batch_size=batch_size,
                     device_spec=device_spec,
                     dtype_spec=dtype_spec,
+                    target_count=italian_target_count,
                 )
             except BaseException:
                 traceback.print_exc()

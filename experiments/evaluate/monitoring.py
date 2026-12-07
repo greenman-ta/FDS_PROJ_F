@@ -1,7 +1,7 @@
 import math
 from collections.abc import Mapping
 from pathlib import Path
-
+from experiments.evaluate.protocol import validate_protocol
 import torch
 
 from experiments.evaluate.italian_loss import (
@@ -53,6 +53,9 @@ def evaluate_training_losses(
 
     if not isinstance(protocol, Mapping):
         raise TypeError("protocol must be a mapping.")
+
+    if "english_frozen_targets" in protocol:
+        validate_protocol(dict(protocol))
 
     protocol_id = protocol.get("protocol_id")
     if not isinstance(protocol_id, str) or not protocol_id.strip():
