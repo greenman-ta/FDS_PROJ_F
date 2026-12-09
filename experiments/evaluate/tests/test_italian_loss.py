@@ -1,12 +1,7 @@
-
-"""CPU tests for configurable Italian validation coverage."""
-
 from types import SimpleNamespace
-
 import numpy as np
 import pytest
 import torch
-
 from experiments.evaluate import italian_loss
 
 
@@ -41,7 +36,7 @@ def prepared_data(tmp_path, monkeypatch):
     monkeypatch.setattr(
         italian_loss,
         "italian_validation_files",
-        lambda directory: (path, "synthetic-sha256"),
+        lambda directory, split="dev": (path, "synthetic-sha256"),
     )
     monkeypatch.setattr(
         italian_loss,
@@ -202,3 +197,160 @@ def test_real_miniple_full_and_partial(prepared_data):
     assert result["evaluated_targets"] == 2051
     assert result["sequences"] == 2
     assert not model.training
+
+
+def test_dev_and_test_use_different_token_files(tmp_path, monkeypatch):
+    import hashlib
+    from validation_reference import TOKENIZER_SHA256
+
+    data_dir = tmp_path / "italian"
+    data_dir.mkdir()
+
+    dev_tokens = np.arange(12, dtype=np.uint16)
+    test_tokens = np.arange(100, 112, dtype=np.uint16)
+
+    dev_path = data_dir / "val_it.bin"
+    test_path = data_dir / "test_it.bin"
+    dev_tokens.tofile(dev_path)
+    test_tokens.tofile(test_path)
+
+    def file_hash(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    metadata = {
+        "tokenizer": {"sha256": TOKENIZER_SHA256},
+        "packing": {"dtype": "uint16"},
+        "files": {
+            "val_it.bin": len(dev_tokens),
+            "test_it.bin": len(test_tokens),
+        },
+        "file_sha256": {
+            "val_it.bin": file_hash(dev_path),
+            "test_it.bin": file_hash(test_path),
+        },
+    }
+
+    monkeypatch.setattr(
+        italian_loss,
+        "load_metadata",
+        lambda directory: metadata,
+    )
+    monkeypatch.setattr(
+        italian_loss,
+        "verify_tokenizer_reference",
+        lambda path: TOKENIZER_SHA256,
+    )
+
+    dev_file, dev_hash = italian_loss.italian_validation_files(
+        data_dir, split="dev"
+    )
+    test_file, test_hash = italian_loss.italian_validation_files(
+        data_dir, split="test"
+    )
+
+    assert dev_file == dev_path
+    assert test_file == test_path
+    assert dev_hash != test_hash
+
+    model = TinyModel()
+
+    dev_result = italian_loss.evaluate_italian_loss(
+        model, data_dir,
+        target_count=5,
+        dtype=torch.float32,
+        split="dev",
+    )
+    test_result = italian_loss.evaluate_italian_loss(
+        model, data_dir,
+        target_count=5,
+        dtype=torch.float32,
+        split="test",
+    )
+
+    assert dev_result["split"] == "dev"
+    assert test_result["split"] == "test"
+    assert dev_result["validation_sha256"] == dev_hash
+    assert test_result["validation_sha256"] == test_hash
+    assert dev_result["evaluated_targets"] == 5
+    assert test_result["evaluated_targets"] == 5
+    assert dev_result["loss"] != test_result["loss"]
+
+
+def test_rejects_corrupted_italian_test(tmp_path, monkeypatch):
+    from validation_reference import TOKENIZER_SHA256
+
+    data_dir = tmp_path / "italian"
+    data_dir.mkdir()
+
+    path = data_dir / "test_it.bin"
+    np.arange(10, dtype=np.uint16).tofile(path)
+
+    metadata = {
+        "tokenizer": {"sha256": TOKENIZER_SHA256},
+        "packing": {"dtype": "uint16"},
+        "files": {"test_it.bin": 10},
+        "file_sha256": {"test_it.bin": "incorrect-hash"},
+    }
+
+    monkeypatch.setattr(
+        italian_loss,
+        "load_metadata",
+        lambda directory: metadata,
+    )
+    monkeypatch.setattr(
+        italian_loss,
+        "verify_tokenizer_reference",
+        lambda path: TOKENIZER_SHA256,
+    )
+
+    with pytest.raises(ValueError, match="hash"):
+        italian_loss.italian_validation_files(
+            data_dir, split="test"
+        )
+
+
+def test_checkpoint_rejects_excess_targets_before_loading(
+    tmp_path, monkeypatch
+):
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"synthetic-checkpoint")
+
+    data_dir = tmp_path / "italian"
+    data_dir.mkdir()
+
+    test_path = data_dir / "test_it.bin"
+    np.arange(5, dtype=np.uint16).tofile(test_path)
+
+    monkeypatch.setattr(
+        italian_loss,
+        "italian_validation_files",
+        lambda directory, split="dev": (
+            test_path, "synthetic-hash"
+        ),
+    )
+    monkeypatch.setattr(
+        italian_loss,
+        "load_metadata",
+        lambda directory: {
+            "files": {"test_it.bin": 5}
+        },
+    )
+
+    def unexpected_device_selection(*args, **kwargs):
+        raise AssertionError(
+            "Device selection must not happen."
+        )
+
+    monkeypatch.setattr(
+        italian_loss,
+        "choose_device",
+        unexpected_device_selection,
+    )
+
+    with pytest.raises(ValueError, match="target coverage"):
+        italian_loss.evaluate_italian_checkpoint(
+            checkpoint=checkpoint,
+            data_dir=data_dir,
+            target_count=5,
+            split="test",
+        )

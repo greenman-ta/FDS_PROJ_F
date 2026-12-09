@@ -2,6 +2,26 @@ import csv
 import json
 import pytest
 from experiments.evaluate.analysis.compare_losses import compare_losses
+import copy
+
+def add_coverage_metadata(summary):
+    """Populate valid coverage metadata in synthetic test reports."""
+
+    for result in summary.values():
+        for language, split, full_targets in (
+            ("en", "frozen", 262_144),
+            ("it", "dev", 2_000_000),
+        ):
+            report = result[language]
+            actual = report["evaluated_targets"]
+
+            report["split"] = split
+            report["expected_full_targets"] = full_targets
+            report["coverage"] = (
+                "full" if actual == full_targets else "partial"
+            )
+
+    return summary
 
 def test_compare_losses(tmp_path):
 
@@ -57,7 +77,8 @@ def test_compare_losses(tmp_path):
     output_csv = tmp_path / "reports" / "loss_comparison.csv"
 
     summary_path.write_text(
-        json.dumps(summary), encoding="utf-8"
+        json.dumps(add_coverage_metadata(summary)),
+        encoding="utf-8",
     )
     rows = compare_losses(summary_path, output_csv)
 
@@ -103,7 +124,6 @@ def test_rejects_missing_baseline(tmp_path):
 
 
 def test_rejects_incompatible_datasets(tmp_path):
-    """Reject comparisons when validation datasets differ."""
     summary = {
         "baseline": {
             "protocol_id": "track-f-evaluation-v1",
@@ -141,10 +161,181 @@ def test_rejects_incompatible_datasets(tmp_path):
     output_csv = tmp_path / "comparison.csv"
 
     summary_path.write_text(
-        json.dumps(summary), encoding="utf-8"
+        json.dumps(add_coverage_metadata(summary)),
+        encoding="utf-8",
     )
 
     with pytest.raises(ValueError, match="Incompatible"):
+        compare_losses(summary_path, output_csv)
+
+    assert not output_csv.exists()
+
+
+@pytest.mark.parametrize(
+    "field,new_value",
+    [
+        ("split", "test"),
+        ("coverage", "partial"),
+    ],
+)
+def test_rejects_incompatible_split_or_coverage(
+    tmp_path, field, new_value
+):
+    baseline = {
+        "protocol_id": "track-f-evaluation-v1",
+        "en": {
+            "loss": 3.0,
+            "perplexity": 20.085,
+            "data_sha256": "english-hash",
+            "evaluated_targets": 262144,
+            "expected_full_targets": 262144,
+            "split": "frozen",
+            "coverage": "full",
+        },
+        "it": {
+            "loss": 4.0,
+            "perplexity": 54.598,
+            "data_sha256": "italian-hash",
+            "evaluated_targets": 2000000,
+            "expected_full_targets": 2000000,
+            "split": "dev",
+            "coverage": "full",
+        },
+    }
+
+    run_a = copy.deepcopy(baseline)
+    run_a["it"]["loss"] = 3.5
+    run_a["it"][field] = new_value
+
+    summary_path = tmp_path / "summary.json"
+    output_csv = tmp_path / "comparison.csv"
+
+    summary_path.write_text(
+        json.dumps({
+            "baseline": baseline,
+            "run_a": run_a,
+        }),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Incompatible|Inconsistent",
+    ):
+        compare_losses(summary_path, output_csv)
+
+    assert not output_csv.exists()
+
+
+def test_rejects_nonfinite_perplexity(tmp_path):
+    report = {
+        "protocol_id": "track-f-evaluation-v1",
+        "en": {
+            "loss": 3.0,
+            "perplexity": float("inf"),
+            "data_sha256": "english-hash",
+            "evaluated_targets": 262144,
+        },
+        "it": {
+            "loss": 4.0,
+            "perplexity": 54.598,
+            "data_sha256": "italian-hash",
+            "evaluated_targets": 2000000,
+        },
+    }
+
+    summary_path = tmp_path / "summary.json"
+    output_csv = tmp_path / "comparison.csv"
+
+    summary_path.write_text(
+        json.dumps(
+            add_coverage_metadata({"baseline": report})
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Non-finite"):
+        compare_losses(summary_path, output_csv)
+
+    assert not output_csv.exists()
+
+
+@pytest.mark.parametrize(
+    "actual,expected,declared",
+    [
+        (2051, 2000000, "full"),
+        (2000000, 2000000, "partial"),
+    ],
+)
+def test_rejects_inconsistent_coverage(
+    tmp_path, actual, expected, declared
+):
+    report = {
+        "protocol_id": "track-f-evaluation-v1",
+        "en": {
+            "loss": 3.0,
+            "perplexity": 20.085,
+            "data_sha256": "en-hash",
+            "evaluated_targets": 262144,
+            "expected_full_targets": 262144,
+            "split": "frozen",
+            "coverage": "full",
+        },
+        "it": {
+            "loss": 4.0,
+            "perplexity": 54.598,
+            "data_sha256": "it-hash",
+            "evaluated_targets": actual,
+            "expected_full_targets": expected,
+            "split": "dev",
+            "coverage": declared,
+        },
+    }
+
+    summary_path = tmp_path / "summary.json"
+    output_csv = tmp_path / "comparison.csv"
+
+    summary_path.write_text(
+        json.dumps({"baseline": report}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Inconsistent"):
+        compare_losses(summary_path, output_csv)
+
+    assert not output_csv.exists()
+
+
+def test_rejects_missing_coverage_metadata(tmp_path):
+    report = {
+        "protocol_id": "track-f-evaluation-v1",
+        "en": {
+            "loss": 3.0,
+            "perplexity": 20.085,
+            "data_sha256": "english-hash",
+            "evaluated_targets": 262144,
+            "expected_full_targets": 262144,
+            "split": "frozen",
+            "coverage": "full",
+        },
+        "it": {
+            "loss": 4.0,
+            "perplexity": 54.598,
+            "data_sha256": "italian-hash",
+            "evaluated_targets": 2000000,
+            # Missing split, coverage and expected_full_targets.
+        },
+    }
+
+    summary_path = tmp_path / "summary.json"
+    output_csv = tmp_path / "comparison.csv"
+
+    summary_path.write_text(
+        json.dumps({"baseline": report}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="coverage metadata"):
         compare_losses(summary_path, output_csv)
 
     assert not output_csv.exists()

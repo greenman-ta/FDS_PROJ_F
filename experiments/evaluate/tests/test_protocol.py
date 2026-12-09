@@ -46,12 +46,21 @@ def test_rejects_invalid_italian_coverage():
         validate_protocol(protocol)
 
 
-def test_rejects_invalid_checkpoint_selection():
-    """Best checkpoint must be selected by minimum Italian dev loss."""
+@pytest.mark.parametrize(
+    "field,invalid_value",
+    [
+        ("it_dev_full_targets", 1_000_000),
+        ("it_test_targets", 2_000_000),
+        ("it_dev_full_targets", True),
+        ("it_test_targets", "all"),
+    ],
+)
+def test_rejects_invalid_full_coverage(field, invalid_value):
+    """Scientific full coverage must match the Track F protocol."""
     protocol = copy.deepcopy(load_protocol())
-    protocol["checkpoint_selection"]["metric"] = "english_loss"
+    protocol[field] = invalid_value
 
-    with pytest.raises(ValueError, match="it_dev_loss"):
+    with pytest.raises(ValueError, match=field):
         validate_protocol(protocol)
 
 
@@ -67,3 +76,37 @@ def test_load_protocol_from_custom_file(tmp_path):
 
     assert loaded["protocol_id"] == "track-f-test-custom"
     assert loaded["english_frozen_targets"] == 262144
+
+@pytest.mark.parametrize(
+    "field,invalid_value",
+    [
+        ("benchmark_batch_size", 4),
+        ("benchmark_batch_size", True),
+        ("benchmark_num_fewshot", 5),
+        ("benchmark_limit", 100),
+        ("benchmark_seeds", {
+            "random_seed": 42,
+            "numpy_random_seed": 1234,
+            "torch_random_seed": 1234,
+            "fewshot_random_seed": 1234,
+        }),
+    ],
+)
+def test_rejects_invalid_benchmark_settings(field, invalid_value):
+    """Reject configurations incompatible with full zero-shot evaluation."""
+
+    protocol = copy.deepcopy(load_protocol())
+    protocol[field] = invalid_value
+
+    with pytest.raises(ValueError, match=field):
+        validate_protocol(protocol)
+
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_rejects_missing_benchmark_task(language):
+    """Reject an incomplete benchmark suite."""
+
+    protocol = copy.deepcopy(load_protocol())
+    protocol["benchmark_tasks"][language].pop()
+
+    with pytest.raises(ValueError, match="benchmark_tasks"):
+        validate_protocol(protocol)

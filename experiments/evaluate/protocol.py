@@ -21,11 +21,17 @@ def validate_protocol(protocol: dict) -> dict:
         "protocol_id",
         "ce_batch_size",
         "ce_dtype",
+        "benchmark_batch_size",
+        "benchmark_num_fewshot",
+        "benchmark_limit",
+        "benchmark_seeds",
+        "benchmark_tasks",
         "it_dev_targets",
+        "it_dev_full_targets",
+        "it_test_targets",
         "english_frozen_targets",
         "monitor_every_tokens",
         "checkpoint_every_tokens",
-        "checkpoint_selection",
         "evaluation",
     )
 
@@ -59,20 +65,123 @@ def validate_protocol(protocol: dict) -> dict:
     ):
         raise ValueError("it_dev_targets must be 'all' or positive.")
 
+    if (
+        type(protocol["it_dev_full_targets"]) is not int
+        or protocol["it_dev_full_targets"] != 2_000_000
+    ):
+        raise ValueError(
+            "it_dev_full_targets must be exactly 2000000."
+        )
+
+    if (
+        type(protocol["it_test_targets"]) is not int
+        or protocol["it_test_targets"] != 5_000_000
+    ):
+        raise ValueError(
+            "it_test_targets must be exactly 5000000."
+        )
+
     if protocol["english_frozen_targets"] != EXPECTED_ENGLISH_TARGETS:
         raise ValueError(
             "English frozen coverage must be exactly 262144 targets."
         )
 
-    selection = protocol["checkpoint_selection"]
-    if not isinstance(selection, dict):
-        raise ValueError("checkpoint_selection must be an object.")
+    #scientific benchmark settings
+    if (
+        type(protocol["benchmark_batch_size"]) is not int
+        or protocol["benchmark_batch_size"] != 8
+    ):
+        raise ValueError("benchmark_batch_size must be 8.")
 
-    if selection.get("metric") != "it_dev_loss":
-        raise ValueError("Checkpoint selection must use it_dev_loss.")
+    if (
+        type(protocol["benchmark_num_fewshot"]) is not int
+        or protocol["benchmark_num_fewshot"] != 0
+    ):
+        raise ValueError("benchmark_num_fewshot must be 0.")
 
-    if selection.get("mode") != "min":
-        raise ValueError("Checkpoint selection must minimize dev loss.")
+    if protocol["benchmark_limit"] is not None:
+        raise ValueError(
+            "benchmark_limit must be null for scientific evaluation."
+        )
+
+    expected_seeds = {
+        "random_seed": 0,
+        "numpy_random_seed": 1234,
+        "torch_random_seed": 1234,
+        "fewshot_random_seed": 1234,
+    }
+
+    if protocol["benchmark_seeds"] != expected_seeds:
+        raise ValueError("Invalid benchmark_seeds.")
+
+    tasks = protocol["benchmark_tasks"]
+
+    if not isinstance(tasks, dict):
+        raise ValueError("benchmark_tasks must be an object.")
+
+    expected_names = {
+        "en": {
+            "hellaswag",
+            "piqa",
+            "arc_easy",
+            "arc_challenge",
+        },
+        "it": {
+            "hellaswag_ita",
+            "arc_easy_ita",
+            "arc_challenge_ita",
+            "itabench_piqa_it-it",
+        },
+    }
+
+    for language, names in expected_names.items():
+        language_tasks = tasks.get(language)
+
+        if (
+            not isinstance(language_tasks, list)
+            or len(language_tasks) != 4
+        ):
+            raise ValueError(
+                f"benchmark_tasks.{language} must contain four tasks."
+            )
+
+        actual_names = set()
+
+        for task in language_tasks:
+            if not isinstance(task, dict):
+                raise ValueError("Invalid benchmark task.")
+
+            required = {
+                "task",
+                "dataset",
+                "revision",
+                "split",
+                "scoring",
+            }
+
+            if not required.issubset(task):
+                raise ValueError("Incomplete benchmark task metadata.")
+
+            if (
+                not isinstance(task["revision"], str)
+                or len(task["revision"]) != 40
+                or any(c not in "0123456789abcdef"
+                       for c in task["revision"])
+            ):
+                raise ValueError("Invalid benchmark dataset revision.")
+
+            if task["split"] not in {"validation", "test"}:
+                raise ValueError("Invalid benchmark split.")
+
+            if task["scoring"] != ["acc", "acc_norm"]:
+                raise ValueError("Invalid benchmark scoring.")
+
+            actual_names.add(task["task"])
+
+        if actual_names != names:
+            raise ValueError(
+                f"Unexpected benchmark_tasks.{language}."
+            )
 
     evaluation = protocol["evaluation"]
     if not isinstance(evaluation, dict):

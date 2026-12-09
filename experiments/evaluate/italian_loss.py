@@ -16,34 +16,54 @@ from train import (
 from validation_reference import (TOKENIZER_SHA256,verify_tokenizer_reference,)
 from model import MiniPLE, MiniPLEConfig
 
-def italian_validation_files(data_dir: Path) -> tuple[Path, str]:
-    """Validate the prepared Italian holdout and original tokenizer."""
+
+def italian_validation_files(
+    data_dir: Path,
+    split: str = "dev",
+) -> tuple[Path, str]:
+    """Validate an Italian dev or test token file."""
+
+    if split not in {"dev", "test"}:
+        raise ValueError(f"Unsupported Italian split: {split}")
+
     data_dir = Path(data_dir)
     metadata = load_metadata(data_dir)
 
     tokenizer_sha256 = verify_tokenizer_reference(
         data_dir / "tokenizer.json"
     )
+
     if metadata["tokenizer"]["sha256"] != tokenizer_sha256:
         raise ValueError("Tokenizer metadata does not match the file.")
 
     if metadata["packing"]["dtype"] != "uint16":
         raise ValueError("Expected uint16 token files.")
 
-    path = data_dir / "val_it.bin"
-    tokens = metadata["files"]["val_it.bin"]
+    filename = "val_it.bin" if split == "dev" else "test_it.bin"
+    path = data_dir / filename
 
-    if tokens < SEQUENCES * SEQ_LEN + 1:
-        raise ValueError("Italian validation is too short.")
+    tokens = int(metadata["files"][filename])
+
+    if tokens < 2:
+        raise ValueError(f"Italian {split} split is too short.")
+
+    if not path.is_file():
+        raise FileNotFoundError(path)
 
     if path.stat().st_size != tokens * 2:
-        raise ValueError("Validation file size does not match metadata.")
+        raise ValueError(
+            f"Italian {split} file size does not match metadata."
+        )
 
     validation_sha256 = sha256_file(path)
-    if validation_sha256 != metadata["file_sha256"]["val_it.bin"]:
-        raise ValueError("Validation hash does not match metadata.")
+
+    if validation_sha256 != metadata["file_sha256"][filename]:
+        raise ValueError(
+            f"Italian {split} hash does not match metadata."
+        )
 
     return path, validation_sha256
+
 
 
 def evaluate_italian_loss(
@@ -53,6 +73,7 @@ def evaluate_italian_loss(
     dtype: torch.dtype | None = None,
     target_count: int | None = None,
     validated_files: tuple[Path, str] | None = None,
+    split: str = "dev",
 ) -> dict:
     """Evaluate Italian CE over a configurable number of next-token targets."""
     if batch_size < 1:
@@ -61,15 +82,37 @@ def evaluate_italian_loss(
     if model.cfg.vocab_size != 32768 or model.cfg.max_seq_len != SEQ_LEN:
         raise ValueError("Expected vocabulary 32768 and context 2048.")
 
+    if split not in {"dev", "test"}:
+        raise ValueError(f"Unsupported Italian split: {split}")
+
+    if split == "test" and target_count is None:
+        raise ValueError(
+            "Italian test evaluation requires explicit target_count."
+        )
+
+    filename = "val_it.bin" if split == "dev" else "test_it.bin"
+
     validation_path, validation_sha256 = (
-        italian_validation_files(data_dir)
+        italian_validation_files(data_dir, split=split)
         if validated_files is None
         else validated_files
     )
-    metadata = load_metadata(Path(data_dir))
-    available_tokens = int(metadata["files"]["val_it.bin"])
 
-    targets = SEQUENCES * SEQ_LEN if target_count is None else target_count
+    if validated_files is not None:
+        expected_path = Path(data_dir).resolve() / filename
+        if Path(validation_path).resolve() != expected_path:
+            raise ValueError(
+                "Validated file does not match the requested split."
+            )
+
+    metadata = load_metadata(Path(data_dir))
+    available_tokens = int(metadata["files"][filename])
+
+    targets = (
+        SEQUENCES * SEQ_LEN
+        if target_count is None
+        else target_count
+    )
 
     if not isinstance(targets, int) or isinstance(targets, bool) or targets < 1:
         raise ValueError("target_count must be a positive integer.")
@@ -147,6 +190,7 @@ def evaluate_italian_loss(
         raise ValueError("Non-finite Italian validation loss.")
 
     return {
+        "split": split,
         "loss": loss,
         "perplexity": math.exp(loss),
         "full_vocabulary": True,
@@ -168,6 +212,7 @@ def evaluate_italian_checkpoint(
     device_spec: str = "auto",
     dtype_spec: str = "auto",
     target_count: int | None = None,
+    split: str = "dev",
 ) -> dict:
     """Load a trusted checkpoint and evaluate Italian validation loss."""
     checkpoint = Path(checkpoint).expanduser().resolve()
@@ -179,8 +224,37 @@ def evaluate_italian_checkpoint(
     if not checkpoint.is_file():
         raise FileNotFoundError(checkpoint)
 
-    # Check local artifacts before accessing the accelerator.
-    italian_validation_files(data_dir)
+
+    if split not in {"dev", "test"}:
+        raise ValueError(f"Unsupported Italian split: {split}")
+
+    if split == "test" and target_count is None:
+        raise ValueError(
+            "Italian test evaluation requires explicit target_count."
+        )
+
+    validated_files = italian_validation_files(data_dir, split=split)
+
+    metadata = load_metadata(Path(data_dir))
+    filename = "val_it.bin" if split == "dev" else "test_it.bin"
+    available_targets = int(metadata["files"][filename]) - 1
+
+    requested_targets = (
+        SEQUENCES * SEQ_LEN
+        if target_count is None
+        else target_count
+    )
+
+    if (
+        not isinstance(requested_targets, int)
+        or isinstance(requested_targets, bool)
+        or requested_targets < 1
+        or requested_targets > available_targets
+    ):
+        raise ValueError(
+            f"Invalid target coverage for Italian {split}: "
+            f"requested {requested_targets}, available {available_targets}"
+        )
     checkpoint_sha256 = sha256_file(checkpoint)
 
     device = choose_device(device_spec)
@@ -213,7 +287,9 @@ def evaluate_italian_checkpoint(
         data_dir=data_dir,
         batch_size=batch_size,
         dtype=dtype,
-        target_count=target_count,
+        target_count=requested_targets,
+        validated_files=validated_files,
+        split=split,
     )
     report.update({
         "checkpoint": str(checkpoint),

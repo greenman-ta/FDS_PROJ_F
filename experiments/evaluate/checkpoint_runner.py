@@ -12,6 +12,76 @@ DTYPE_MAP = {
 }
 
 
+def normalize_loss_report(report, language):
+    if language not in {"en", "it"}:
+        raise ValueError(f"Unsupported language: {language}")
+    if not isinstance(report, dict):
+        raise ValueError(f"Invalid {language} scorer report")
+
+    normalized = dict(report)
+    try:
+        data_hash = report["validation_sha256"]
+        targets = (
+            report["evaluated_targets"]
+            if language == "it"
+            else report["validation_tokens"]
+        )
+    except KeyError as exc:
+        raise ValueError(
+            f"Missing {language} scorer field: {exc.args[0]}"
+        ) from exc
+
+    if not isinstance(data_hash, str) or not data_hash.strip():
+        raise ValueError(f"Invalid {language} validation hash")
+
+    if (
+        not isinstance(targets, int)
+        or isinstance(targets, bool)
+        or targets <= 0
+    ):
+        raise ValueError(f"Invalid {language} evaluated targets")
+
+    normalized["data_sha256"] = data_hash
+    normalized["evaluated_targets"] = targets
+    normalized["language"] = language
+    normalized["split"] = "frozen" if language == "en" else "dev"
+
+    return normalized
+
+
+def classify_target_coverage(report, expected_targets):
+    """Mark a normalized loss report as full or partial."""
+
+    actual_targets = report["evaluated_targets"]
+
+    if (
+        type(expected_targets) is not int
+        or expected_targets <= 0
+    ):
+        raise ValueError("Invalid expected full coverage.")
+
+    if (
+        type(actual_targets) is not int
+        or actual_targets <= 0
+    ):
+        raise ValueError("Invalid evaluated target count.")
+
+    if actual_targets > expected_targets:
+        raise ValueError(
+            f"Evaluated {actual_targets} targets, "
+            f"but full coverage is {expected_targets}."
+        )
+
+    classified = dict(report)
+    classified["expected_full_targets"] = expected_targets
+    classified["coverage"] = (
+        "full"
+        if actual_targets == expected_targets
+        else "partial"
+    )
+
+    return classified
+
 def resolve_italian_targets(protocol, italian_data_dir):
     """Resolve the protocol's Italian dev coverage."""
     coverage = protocol["it_dev_targets"]
@@ -94,11 +164,24 @@ def evaluate_checkpoints(
             italian_target_count=targets,
         )
 
+        en_report = normalize_loss_report(report["en"], "en")
+        it_report = normalize_loss_report(report["it"], "it")
+
+        en_report = classify_target_coverage(
+            en_report,
+            protocol["english_frozen_targets"],
+        )
+
+        it_report = classify_target_coverage(
+            it_report,
+            protocol["it_dev_full_targets"],
+        )
+
         results[name] = {
             "checkpoint": str(checkpoint),
             "protocol_id": protocol["protocol_id"],
-            "en": report["en"],
-            "it": report["it"],
+            "en": en_report,
+            "it": it_report,
         }
 
         (run_dir / "result.json").write_text(
