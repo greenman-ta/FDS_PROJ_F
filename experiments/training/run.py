@@ -1,0 +1,621 @@
+"""Training loop for MiniPLE continued pretraining."""
+
+import random
+import subprocess
+
+import numpy as np
+
+from experiments.training.initialization import load_initial_model
+from validation_reference import sha256_file
+from experiments.training.data import BoundedTokenLoader, validate_training_file
+import math
+from types import SimpleNamespace
+import argparse
+import json
+import torch
+from experiments.training.checkpointing import (
+    build_checkpoint_payload,
+    publish_permanent_checkpoint,
+    restore_recovery_checkpoint,
+    save_recovery_checkpoint,
+)
+from pathlib import Path
+
+
+def train_update(model, optimizer, batches, *, grad_clip: float) -> tuple[float, int]:
+    """Apply one optimizer update and return mean loss and targets processed."""
+    target_count = sum(targets.numel() for _, targets in batches)
+    if target_count == 0:
+        raise ValueError("An optimizer update needs at least one target")
+
+    model.train()
+    optimizer.zero_grad(set_to_none=True)
+    total_loss = 0.0
+
+    for inputs, targets in batches:
+        loss = model(inputs, targets)
+        if not torch.isfinite(loss).item():
+            raise ValueError("Training loss is not finite")
+
+        weight = targets.numel() / target_count
+        (loss * weight).backward()
+        total_loss += loss.detach().item() * weight
+
+    torch.nn.utils.clip_grad_norm_(
+        model.parameters(), grad_clip, error_if_nonfinite=True
+    )
+    optimizer.step()
+    return total_loss, target_count
+
+def plan_update_targets(
+    *,
+    consumed: int,
+    stop_at: int,
+    max_update_targets: int,
+    include_english: bool,
+) -> dict[str, int]:
+    """Plan one update without crossing the supplied token boundary."""
+    if not 0 <= consumed < stop_at:
+        raise ValueError("Expected 0 <= consumed < stop_at")
+    if max_update_targets <= 0:
+        raise ValueError("max_update_targets must be positive")
+
+    total = min(max_update_targets, stop_at - consumed)
+    english = 0
+    if include_english:
+        english = (consumed + total) // 4 - consumed // 4
+
+    return {"it": total - english, "en": english}
+
+
+def read_planned_batches(loaders, planned_targets: dict[str, int]):
+    """Read exactly the planned Italian and English targets for one update."""
+    batches = []
+
+    for language in ("it", "en"):
+        remaining = planned_targets[language]
+        if remaining == 0:
+            continue
+
+        loader = loaders[language]
+        full_rows, remainder = divmod(remaining, loader.seq_len)
+
+        while full_rows:
+            rows = min(full_rows, loader.batch_size)
+            batches.append(loader.next_batch(batch_size=rows))
+            full_rows -= rows
+
+        if remainder:
+            batches.append(loader.next_short_sequence(remainder))
+
+    return batches
+
+
+def run_planned_update(
+    model,
+    optimizer,
+    loaders,
+    planned_targets: dict[str, int],
+    *,
+    grad_clip: float,
+) -> tuple[float, dict[str, int]]:
+    """Read one update's batches, verify their counts, and train."""
+    start_positions = {
+        language: loader.pos for language, loader in loaders.items()
+    }
+    batches = read_planned_batches(loaders, planned_targets)
+
+    actual = {"it": 0, "en": 0}
+    for language, loader in loaders.items():
+        actual[language] = loader.pos - start_positions[language]
+
+    if actual != planned_targets:
+        raise RuntimeError(f"Planned {planned_targets} targets but read {actual}")
+
+    total = sum(actual.values())
+    batch_total = sum(targets.numel() for _, targets in batches)
+    if batch_total != total:
+        raise RuntimeError(f"Loaders advanced by {total} but returned {batch_total} targets")
+
+    loss, _ = train_update(model, optimizer, batches, grad_clip=grad_clip)
+    return loss, {"total": total, **actual}
+
+
+def next_event_boundary(
+    consumed: int,
+    final_budget: int,
+    intervals: tuple[int, ...],
+) -> int:
+    """Find the next scheduled event or the end of the training budget."""
+    if not 0 <= consumed < final_budget:
+        raise ValueError("Expected 0 <= consumed < final_budget")
+    if any(interval <= 0 for interval in intervals):
+        raise ValueError("Event intervals must be positive")
+
+    next_targets = [
+        (consumed // interval + 1) * interval for interval in intervals
+    ]
+    return min([final_budget, *next_targets])
+
+
+def events_due(
+    consumed: int,
+    final_budget: int,
+    *,
+    recovery_interval: int,
+    monitoring_interval: int,
+    permanent_interval: int,
+) -> dict[str, bool]:
+    """Identify which actions are due after a completed update."""
+    is_final = consumed == final_budget
+    return {
+        "recovery": is_final or consumed % recovery_interval == 0,
+        "monitoring": is_final or consumed % monitoring_interval == 0,
+        "permanent": is_final or consumed % permanent_interval == 0,
+        "is_final": is_final,
+    }
+
+
+def iter_training_updates(
+    model,
+    optimizer,
+    loaders,
+    *,
+    final_budget: int,
+    max_update_targets: int,
+    include_english: bool,
+    grad_clip: float,
+    recovery_interval: int,
+    monitoring_interval: int,
+    permanent_interval: int,
+    initial_counts: dict[str, int],
+    completed_steps: int,    warmup_targets: int = 0,
+    cooldown_targets: int = 0,
+):
+    """Run updates and yield the cumulative counts and due events after each."""
+    counts = dict(initial_counts)
+    intervals = (recovery_interval, monitoring_interval, permanent_interval)
+
+    while counts["total"] < final_budget:
+        boundary = next_event_boundary(counts["total"], final_budget, intervals)
+        plan = plan_update_targets(
+            consumed=counts["total"],
+            stop_at=boundary,
+            max_update_targets=max_update_targets,
+            include_english=include_english,
+        )
+
+        multiplier = learning_rate_multiplier(
+            counts["total"],
+            final_budget,
+            warmup_targets=warmup_targets,
+            cooldown_targets=cooldown_targets,
+        )
+        for group in optimizer.param_groups:
+            group.setdefault("initial_lr", group["lr"])
+            group["lr"] = group["initial_lr"] * multiplier
+
+        loss, actual = run_planned_update(
+            model, optimizer, loaders, plan, grad_clip=grad_clip
+        )
+        for field in ("total", "it", "en"):
+            counts[field] += actual[field]
+        completed_steps += 1
+
+        yield {
+            "loss": loss,
+            "consumed_tokens": dict(counts),
+            "completed_optimizer_steps": completed_steps,
+            "events": events_due(
+                counts["total"],
+                final_budget,
+                recovery_interval=recovery_interval,
+                monitoring_interval=monitoring_interval,
+                permanent_interval=permanent_interval,
+            ),
+        }
+
+
+def collect_monitoring_event(
+    model,
+    update: dict,
+    *,
+    monitor,
+    english_data_dir,
+    italian_data_dir,
+    protocol: dict,
+) -> dict:
+    """Evaluate the current model and attach the training position."""
+    import math
+
+    results = monitor(
+        model,
+        english_data_dir=english_data_dir,
+        italian_data_dir=italian_data_dir,
+        protocol=protocol,
+    )
+    for language in ("it", "en"):
+        if not math.isfinite(results[language]["loss"]):
+            raise ValueError(f"{language} monitoring loss is not finite")
+
+    return {
+        "event": "validation",
+        "consumed_tokens": dict(update["consumed_tokens"]),
+        "completed_optimizer_steps": update["completed_optimizer_steps"],
+        "it": results["it"],
+        "en": results["en"],
+    }
+
+
+def recovery_thresholds(total: int, config: dict) -> dict:
+    """Return the next thresholds for a run with a fixed token schedule."""
+    final = config["final_budget"]
+    thresholds = {}
+    for event in ("recovery", "monitoring", "permanent"):
+        interval = config[f"{event}_interval"]
+        thresholds[f"next_{event}_tokens"] = (
+            min((total // interval + 1) * interval, final) if total < final else None
+        )
+    return thresholds
+
+
+def handle_training_update(
+    update: dict,
+    *,
+    model,
+    optimizer,
+    loaders,
+    run_dir,
+    run_metadata: dict,
+    resolved_config: dict,
+    log_event,
+    monitor,
+    monitoring_inputs: dict,
+    scaler=None,
+) -> None:
+    """Log an update and perform the actions due at its token count."""
+    run_id = run_metadata["run_id"]
+    log_event({**update, "event": "train", "run_id": run_id})
+
+    events = update["events"]
+    total = update["consumed_tokens"]["total"]
+
+    if events["monitoring"]:
+        validation = collect_monitoring_event(model, update, monitor=monitor, **monitoring_inputs)
+        log_event({**validation, "run_id": run_id})
+
+    if events["permanent"] or events["recovery"]:
+        payload = build_checkpoint_payload(
+            model,
+            update,
+            tokens_per_step=resolved_config["max_update_targets"],
+            run_metadata=run_metadata,
+            requested_milestone_tokens=total if events["permanent"] else None,
+        )
+
+        if events["permanent"]:
+            publish_permanent_checkpoint(run_dir, payload, is_final=events["is_final"])
+
+        if events["recovery"]:
+            recovery_payload = {
+                **payload,
+                "cpt_metadata": {
+                    **payload["cpt_metadata"],
+                    "requested_milestone_tokens": None,
+                },
+            }
+            next_events = recovery_thresholds(total, resolved_config)
+            save_recovery_checkpoint(
+                run_dir,
+                recovery_payload,
+                optimizer=optimizer,
+                loaders=loaders,
+                resolved_config=resolved_config,
+                event_state=next_events,
+                scaler=scaler,
+            )
+
+
+def load_training_config(path) -> dict:
+    """Read and validate the token budget and event cadence."""
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("Training configuration must be a JSON object")
+
+    for field in (
+        "final_budget",
+        "max_update_targets",
+        "recovery_interval",
+        "monitoring_interval",
+        "permanent_interval",
+    ):
+        value = config.get(field)
+        if type(value) is not int or value <= 0:
+            raise ValueError(f"{field} must be a positive integer")
+
+    if type(config.get("include_english")) is not bool:
+        raise ValueError("include_english must be true or false")
+
+    grad_clip = config.get("grad_clip")
+    if type(grad_clip) not in (int, float) or not 0 < grad_clip < float("inf"):
+        raise ValueError("grad_clip must be a positive finite number")
+
+    return config
+
+
+def build_training_optimizer(model, config: dict, device: torch.device):
+    """Build the project optimizer from explicit run settings."""
+    from train import make_optimizer
+
+    settings = config.get("optimizer")
+    if not isinstance(settings, dict):
+        raise ValueError("config.optimizer must be a JSON object")
+
+    for name in ("lr", "muon_lr", "weight_decay", "beta1", "beta2", "muon_momentum"):
+        value = settings.get(name)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"optimizer.{name} must be a finite number")
+
+    if settings["lr"] <= 0 or settings["muon_lr"] <= 0:
+        raise ValueError("Both optimizer learning rates must be positive")
+    if settings["weight_decay"] < 0:
+        raise ValueError("optimizer.weight_decay must be nonnegative")
+    for name in ("beta1", "beta2", "muon_momentum"):
+        if not 0 <= settings[name] < 1:
+            raise ValueError(f"optimizer.{name} must be in [0, 1)")
+
+    ns_steps = settings.get("muon_ns_steps")
+    if type(ns_steps) is not int or ns_steps < 1:
+        raise ValueError("optimizer.muon_ns_steps must be a positive integer")
+
+    args = SimpleNamespace(
+        lr=settings["lr"],
+        muon_lr=settings["muon_lr"],
+        weight_decay=settings["weight_decay"],
+        beta1=settings["beta1"],
+        beta2=settings["beta2"],
+        muon_momentum=settings["muon_momentum"],
+        muon_ns_steps=ns_steps,
+        compile=False,
+    )
+    return make_optimizer(model, args, device)
+
+def learning_rate_multiplier(
+    consumed: int,
+    final_budget: int,
+    *,
+    warmup_targets: int,
+    cooldown_targets: int,
+) -> float:
+    """Return the learning-rate factor at the start of an update."""
+    if not 0 <= consumed < final_budget:
+        raise ValueError("Expected 0 <= consumed < final_budget")
+    if min(warmup_targets, cooldown_targets) < 0:
+        raise ValueError("Warmup and cooldown must be nonnegative")
+    if warmup_targets + cooldown_targets > final_budget:
+        raise ValueError("Warmup and cooldown cannot overlap")
+
+    if consumed < warmup_targets:
+        return (consumed + 1) / warmup_targets
+    if cooldown_targets and consumed >= final_budget - cooldown_targets:
+        return (final_budget - consumed) / cooldown_targets
+    return 1.0
+
+def execute_training(
+    model,
+    optimizer,
+    loaders,
+    *,
+    run_dir: Path,
+    config: dict,
+    run_metadata: dict,
+    monitor,
+    monitoring_inputs: dict,
+    initial_counts: dict[str, int],
+    completed_steps: int,
+) -> None:
+    """Run training and persist update and validation records."""
+    loop_fields = (
+        "final_budget",
+        "max_update_targets",
+        "include_english",
+        "grad_clip",
+        "recovery_interval",
+        "monitoring_interval",
+        "permanent_interval",
+        "warmup_targets",
+        "cooldown_targets",
+    )
+    loop_config = {field: config[field] for field in loop_fields}
+
+    with (run_dir / "training.jsonl").open("a", encoding="utf-8") as log_file:
+        def log_event(record: dict) -> None:
+            log_file.write(json.dumps(record, allow_nan=False) + "\n")
+            log_file.flush()
+
+        updates = iter_training_updates(
+            model,
+            optimizer,
+            loaders,
+            **loop_config,
+            initial_counts=initial_counts,
+            completed_steps=completed_steps,
+        )
+        for update in updates:
+            handle_training_update(
+                update,
+                model=model,
+                optimizer=optimizer,
+                loaders=loaders,
+                run_dir=run_dir,
+                run_metadata=run_metadata,
+                resolved_config=config,
+                log_event=log_event,
+                monitor=monitor,
+                monitoring_inputs=monitoring_inputs,
+
+            )
+
+def prepare_training_loaders(
+    config: dict,
+    *,
+    sequence_length: int,
+    device: torch.device,
+) -> dict[str, BoundedTokenLoader]:
+    """Validate the required streams and open them for training."""
+    corpus_dir = Path(config["corpus_dir"])
+    micro_batch_size = config["micro_batch_size"]
+    if type(micro_batch_size) is not int or micro_batch_size < 1:
+        raise ValueError("micro_batch_size must be a positive integer")
+
+    final_budget = config["final_budget"]
+    english_targets = final_budget // 4 if config["include_english"] else 0
+    quotas = {"it": final_budget - english_targets, "en": english_targets}
+
+    paths = {}
+    for language, required_targets in quotas.items():
+        if required_targets:
+            token_dir = corpus_dir / language / "tokens"
+            paths[language] = validate_training_file(token_dir, required_targets)
+
+    return {
+        language: BoundedTokenLoader(
+            path,
+            micro_batch_size,
+            sequence_length,
+            device,
+            seed=config["seed"],
+        )
+        for language, path in paths.items()
+    }
+
+def launch_fresh_run(
+    config: dict,
+    run_dir: Path,
+    *,
+    monitor=None,
+) -> None:
+    """Set up a fresh adaptation run and execute it."""
+    if run_dir.exists():
+        raise FileExistsError(f"Fresh run needs a new directory: {run_dir}")
+
+    _launch_run(config, run_dir, monitor=monitor, resume=False)
+
+
+def launch_resume_run(run_dir: Path, *, monitor=None) -> None:
+    """Resume the same run using its archived configuration and local latest.pt."""
+    config = load_training_config(run_dir / "resolved_config.json")
+    _launch_run(config, run_dir, monitor=monitor, resume=True)
+
+
+def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
+    device = torch.device(config["device"])
+    corpus_dir = Path(config["corpus_dir"])
+    english_data_dir = Path(config["english_data_dir"])
+    italian_data_dir = corpus_dir / "it" / "tokens"
+    protocol = json.loads(
+        Path(config["evaluation_protocol"]).read_text(encoding="utf-8")
+    )
+
+    seed = config["seed"]
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+    model = load_initial_model(
+        Path(config["base_checkpoint"]),
+        expected_sha256=config["base_checkpoint_sha256"],
+    )
+    loaders = prepare_training_loaders(
+        config, sequence_length=model.cfg.max_seq_len, device=device
+    )
+    model.to(device)
+    optimizer = build_training_optimizer(model, config, device)
+
+    if monitor is None:
+        from experiments.evaluate.monitoring import evaluate_training_losses
+
+        monitor = evaluate_training_losses
+
+    manifests = {}
+    for language in loaders:
+        path = corpus_dir / language / "tokens" / "metadata.json"
+        manifests[path.as_posix()] = sha256_file(path)
+
+    config_path = run_dir / "resolved_config.json"
+    if not resume:
+        run_dir.mkdir(parents=True, exist_ok=False)
+        config_path.write_text(
+            json.dumps(config, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+    run_metadata = {
+        "experiment_id": config["experiment_id"],
+        "run_id": run_dir.name,
+        "seed": seed,
+        "base_checkpoint_sha256": config["base_checkpoint_sha256"],
+        "inherited_training_tokens": config["inherited_training_tokens"],
+        "data_manifest_sha256": manifests,
+        "config_sha256": sha256_file(config_path),
+        "code_revision": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True
+        ).strip(),
+    }
+
+    counts = {"total": 0, "it": 0, "en": 0}
+    steps = 0
+    if resume:
+        counts, steps, saved_events = restore_recovery_checkpoint(
+            run_dir / "checkpoints" / "latest.pt",
+            model=model,
+            optimizer=optimizer,
+            loaders=loaders,
+            resolved_config=config,
+            run_metadata=run_metadata,
+        )
+        if saved_events != recovery_thresholds(counts["total"], config):
+            raise ValueError("Recovery checkpoint event thresholds do not match")
+        if counts["total"] == config["final_budget"]:
+            return
+
+    execute_training(
+        model,
+        optimizer,
+        loaders,
+        run_dir=run_dir,
+        config=config,
+        run_metadata=run_metadata,
+        monitor=monitor,
+        monitoring_inputs={
+            "english_data_dir": english_data_dir,
+            "italian_data_dir": italian_data_dir,
+            "protocol": protocol,
+        },
+        initial_counts=counts,
+        completed_steps=steps,
+    )
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MiniPLE continued pretraining")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--validate-config", type=Path)
+    mode.add_argument("--config", type=Path, help="Start a fresh run")
+    mode.add_argument("--resume", type=Path, metavar="RUN_DIR", help="Resume a trusted local run")
+    parser.add_argument("--run-dir", type=Path, help="Output directory for a fresh run")
+    args = parser.parse_args()
+
+    if args.config is not None:
+        if args.run_dir is None:
+            parser.error("--config requires --run-dir")
+        launch_fresh_run(load_training_config(args.config), args.run_dir)
+    elif args.run_dir is not None:
+        parser.error("--run-dir is only valid with --config")
+    elif args.resume is not None:
+        launch_resume_run(args.resume)
+    else:
+        load_training_config(args.validate_config)
+        print(f"PASS: valid training configuration: {args.validate_config}")
+
+
+if __name__ == "__main__":
+    main()
