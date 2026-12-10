@@ -12,7 +12,14 @@ from experiments.evaluate.analysis.generate_report import (
 from experiments.evaluate.analysis.generate_report import (
     generate_track_f_report,
 )
+from experiments.evaluate.analysis.generate_report import (
+    format_evaluation_status,
+)
 from pathlib import Path
+from experiments.evaluate.analysis.generate_report import (
+    format_tokenizer_provenance,
+)
+
 def make_result(it_loss, en_loss, it_hash="italian-dev"):
     return {
         "protocol_id": "track-f-evaluation-v1",
@@ -202,6 +209,12 @@ def test_format_tokenizer_results(tmp_path):
             "p99": 22,
             "max": 23,
         },
+        "words": 20,
+        "word_splits": {
+            "one_token": 0.6,
+            "two_tokens": 0.3,
+            "three_or_more_tokens": 0.1,
+        },
     }
     json_path = tmp_path / "tokenizer_stats.json"
     json_path.write_text(
@@ -273,6 +286,12 @@ def test_generate_complete_track_f_report(
             "p99": 22,
             "max": 23,
         },
+        "words": 20,
+        "word_splits": {
+            "one_token": 0.6,
+            "two_tokens": 0.3,
+            "three_or_more_tokens": 0.1,
+        },
     }
 
     tokenizer_json.write_text(
@@ -308,6 +327,60 @@ def test_generate_complete_track_f_report(
         fake_generate_loss_report,
     )
 
+    status_csv = tmp_path / "evaluation_status.csv"
+    with status_csv.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "run_id",
+                "experiment_id",
+                "status",
+                "evaluation_kind",
+                "en_coverage",
+                "it_coverage",
+                "en_targets",
+                "it_targets",
+                "reason",
+            ],
+        )
+        writer.writeheader()
+        writer.writerow({
+            "run_id": "synthetic_failed_run",
+            "experiment_id": "run_a",
+            "status": "failed",
+            "evaluation_kind": "scientific_full",
+            "en_coverage": "unknown",
+            "it_coverage": "unknown",
+            "en_targets": "",
+            "it_targets": "",
+            "reason": "Synthetic evaluation failure",
+        })
+
+    provenance_path = tmp_path / "tokenizer_provenance.json"
+    provenance_entry = {
+        "raw_path": "/synthetic/raw.jsonl.gz",
+        "raw_sha256": "a" * 64,
+        "tokenizer_path": "/synthetic/tokenizer.json",
+        "tokenizer_sha256": "b" * 64,
+        "sampling": {
+            "method": "all_documents_in_saved_raw_split",
+            "document_limit": None,
+        },
+    }
+    provenance_path.write_text(
+        json.dumps({
+            "it_dev": {
+                **provenance_entry,
+                "source_role": "it_dev",
+            },
+            "en_reference": {
+                **provenance_entry,
+                "source_role": "en_reference",
+            },
+        }),
+        encoding="utf-8",
+    )
+
     output_dir = tmp_path / "report"
 
     result = generate_track_f_report(
@@ -315,6 +388,8 @@ def test_generate_complete_track_f_report(
         benchmark_csv=benchmark_csv,
         tokenizer_json=tokenizer_json,
         output_dir=output_dir,
+        status_csv=status_csv,
+        tokenizer_provenance_json=provenance_path,
     )
 
     assert result["report"].is_file()
@@ -345,3 +420,174 @@ def test_generate_complete_track_f_report(
         path.is_file()
         for path in result["benchmark_plots"].values()
     )
+    assert "## Evaluation execution status" in markdown
+    assert "synthetic_failed_run" in markdown
+    assert "Synthetic evaluation failure" in markdown
+    assert "## Data and tokenizer provenance" in markdown
+    assert "Raw SHA-256" in markdown
+    assert "Tokenizer SHA-256" in markdown
+    assert "a" * 64 in markdown
+    assert "b" * 64 in markdown
+    assert "no subsampling" in markdown
+
+def test_format_evaluation_status(tmp_path):
+    from experiments.evaluate.analysis.generate_report import (
+        format_evaluation_status,
+    )
+
+    csv_path = tmp_path / "evaluation_status.csv"
+
+    fields = [
+        "run_id", "experiment_id", "status",
+        "evaluation_kind", "en_coverage", "it_coverage",
+        "en_targets", "it_targets", "reason",
+    ]
+
+    with csv_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerow({
+            "run_id": "run_a",
+            "experiment_id": "run_a",
+            "status": "incomplete",
+            "evaluation_kind": "scientific_full",
+            "en_coverage": "full",
+            "it_coverage": "partial",
+            "en_targets": 262144,
+            "it_targets": 262144,
+            "reason": "Scientific evaluation has partial CE coverage",
+        })
+        writer.writerow({
+            "run_id": "run_b",
+            "experiment_id": "run_b",
+            "status": "failed",
+            "evaluation_kind": "exploratory",
+            "en_coverage": "unknown",
+            "it_coverage": "unknown",
+            "en_targets": "",
+            "it_targets": "",
+            "reason": "RuntimeError",
+        })
+
+    result = format_evaluation_status(csv_path)
+
+    assert "## Evaluation execution status" in result
+    assert "run_a" in result
+    assert "partial" in result
+    assert "run_b" in result
+    assert "failed" in result
+    assert "RuntimeError" in result
+
+def test_format_benchmark_results_preserves_n_examples(tmp_path):
+    csv_path = tmp_path / "benchmarks.csv"
+    rows = [
+        {
+            "experiment_id": "baseline",
+            "evaluation_kind": "scientific_full",
+            "language": "en",
+            "task": "hellaswag",
+            "metric": "acc",
+            "value": 0.42,
+            "stderr": 0.01,
+            "n_examples": 1024,
+        },
+        {
+            "experiment_id": "run_a",
+            "evaluation_kind": "exploratory",
+            "language": "it",
+            "task": "hellaswag_ita",
+            "metric": "acc_norm",
+            "value": 0.48,
+            "stderr": "",
+            "n_examples": "",
+        },
+    ]
+
+    with csv_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    markdown = format_benchmark_results(csv_path)
+
+    assert "N examples" in markdown
+    assert "| 0.0100 | 1024 |" in markdown
+    assert "| N/A | N/A |" in markdown
+
+
+def test_tokenizer_report_word_segmentation(tmp_path):
+    stats = {
+        "documents": 2,
+        "characters": 100,
+        "utf8_bytes": 110,
+        "tokens": 30,
+        "tokens_per_character": 0.3,
+        "tokens_per_byte": 30 / 110,
+        "characters_per_token": 100 / 30,
+        "word_fertility": 1.5,
+        "words": 20,
+        "word_splits": {
+            "one_token": 0.6,
+            "two_tokens": 0.3,
+            "three_or_more_tokens": 0.1,
+        },
+        "fraction_documents_over_2048": 0.0,
+        "roundtrip_failures": 0,
+        "document_length_tokens": {
+            "mean": 15,
+            "median": 15,
+            "p90": 20,
+            "p99": 22,
+            "max": 23,
+        },
+    }
+
+    path = tmp_path / "tokenizer_stats.json"
+    path.write_text(
+        json.dumps({
+            "it_dev": stats,
+            "en_reference": stats,
+        }),
+        encoding="utf-8",
+    )
+
+    markdown = format_tokenizer_results(path)
+
+    assert "### Word segmentation" in markdown
+    assert "| Words | 20 | 20 |" in markdown
+    assert "| One token | 0.6000 | 0.6000 |" in markdown
+    assert "| Two tokens | 0.3000 | 0.3000 |" in markdown
+    assert "| Three or more tokens | 0.1000 | 0.1000 |" in markdown
+
+def test_format_tokenizer_provenance(tmp_path):
+    entry = {
+        "raw_path": "/synthetic/raw.jsonl.gz",
+        "raw_sha256": "a" * 64,
+        "tokenizer_path": "/synthetic/tokenizer.json",
+        "tokenizer_sha256": "b" * 64,
+        "sampling": {
+            "method": "all_documents_in_saved_raw_split",
+            "document_limit": None,
+        },
+    }
+
+    path = tmp_path / "tokenizer_provenance.json"
+    path.write_text(
+        json.dumps({
+            "it_dev": {**entry, "source_role": "it_dev"},
+            "en_reference": {
+                **entry,
+                "source_role": "en_reference",
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    markdown = format_tokenizer_provenance(path)
+
+    assert "## Data and tokenizer provenance" in markdown
+    assert "Raw SHA-256" in markdown
+    assert "Tokenizer SHA-256" in markdown
+    assert "a" * 64 in markdown
+    assert "b" * 64 in markdown
+    assert "no subsampling" in markdown

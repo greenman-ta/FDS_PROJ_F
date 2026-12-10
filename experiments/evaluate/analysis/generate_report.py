@@ -62,8 +62,8 @@ def format_benchmark_results(csv_path):
         lines.extend([
             f"### {language.upper()} — {kind}",
             "",
-            "| Experiment | Task | Metric | Accuracy | Std. error |",
-            "|---|---|---|---:|---:|",
+            "| Experiment | Task | Metric | Accuracy | Std. error | N examples |",
+            "|---|---|---|---:|---:|---:|",
         ])
 
         for row in group:
@@ -81,17 +81,127 @@ def format_benchmark_results(csv_path):
                     raise ValueError("Invalid benchmark stderr.")
 
                 formatted_stderr = f"{stderr_value:.4f}"
+            n_examples = row.get("n_examples", "")
 
+            if n_examples in ("", None):
+                formatted_n_examples = "N/A"
+            else:
+                try:
+                    parsed_n = int(n_examples)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "Invalid benchmark n_examples."
+                    ) from None
+
+                if (
+                    parsed_n < 0
+                    or str(parsed_n) != str(n_examples)
+                ):
+                    raise ValueError(
+                        "Invalid benchmark n_examples."
+                    )
+
+                formatted_n_examples = str(parsed_n)
             lines.append(
                 f"| {row['experiment_id']} "
                 f"| {row['task']} "
                 f"| {row['metric']} "
                 f"| {float(row['value']):.4f} "
-                f"| {formatted_stderr} |"
+                f"| {formatted_stderr} "
+                f"| {formatted_n_examples} |"
             )
+            n_examples = row.get("n_examples", "")
+
+            if n_examples in ("", None):
+                formatted_n_examples = "N/A"
+            else:
+                try:
+                    parsed_n = int(n_examples)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "Invalid benchmark n_examples."
+                    ) from None
+
+                if (
+                    parsed_n < 0
+                    or str(parsed_n) != str(n_examples)
+                ):
+                    raise ValueError(
+                        "Invalid benchmark n_examples."
+                    )
+
+                formatted_n_examples = str(parsed_n)
 
         lines.append("")
 
+    return "\n".join(lines)
+
+def format_evaluation_status(csv_path):
+    """Format run statuses without hiding failed or partial evaluations."""
+    csv_path = Path(csv_path)
+
+    if not csv_path.is_file():
+        raise FileNotFoundError(csv_path)
+
+    with csv_path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        rows = list(reader)
+
+    required = {
+        "run_id",
+        "experiment_id",
+        "status",
+        "evaluation_kind",
+        "en_coverage",
+        "it_coverage",
+        "en_targets",
+        "it_targets",
+        "reason",
+    }
+
+    if not required.issubset(reader.fieldnames or []):
+        raise ValueError("Incomplete evaluation status CSV schema.")
+
+    if not rows:
+        raise ValueError("No evaluation statuses available.")
+
+    lines = [
+        "## Evaluation execution status",
+        "",
+        "| Experiment | Run | Status | Kind | EN coverage | "
+        "IT coverage | EN targets | IT targets | Reason |",
+        "|---|---|---|---|---|---|---:|---:|---|",
+    ]
+
+    for row in rows:
+        if row["status"] not in {
+            "completed", "failed", "interrupted",
+            "running", "incomplete",
+        }:
+            raise ValueError("Invalid evaluation execution status.")
+
+        for key in ("en_coverage", "it_coverage"):
+            if row[key] not in {"full", "partial", "unknown"}:
+                raise ValueError(f"Invalid {key}.")
+
+        values = [
+            row["experiment_id"],
+            row["run_id"],
+            row["status"],
+            row["evaluation_kind"],
+            row["en_coverage"],
+            row["it_coverage"],
+            row["en_targets"] or "N/A",
+            row["it_targets"] or "N/A",
+            row["reason"] or "—",
+        ]
+
+        if any("\n" in str(value) or "|" in str(value) for value in values):
+            raise ValueError("Unsafe Markdown table value.")
+
+        lines.append("| " + " | ".join(values) + " |")
+
+    lines.append("")
     return "\n".join(lines)
 
 def format_tokenizer_results(json_path):
@@ -184,6 +294,49 @@ def format_tokenizer_results(json_path):
 
     lines.extend([
         "",
+        "### Word segmentation",
+        "",
+        "| Metric | IT dev | EN reference |",
+        "|---|---:|---:|",
+    ])
+
+    segmentation_metrics = [
+        ("Words", "words", None),
+        ("One token", "word_splits", "one_token"),
+        ("Two tokens", "word_splits", "two_tokens"),
+        ("Three or more tokens", "word_splits", "three_or_more_tokens"),
+    ]
+
+    for label, field, subfield in segmentation_metrics:
+        values = []
+
+        for language in expected_languages:
+            stats = results[language]
+
+            if field not in stats:
+                raise ValueError(
+                    f"Missing tokenizer statistic: {language}/{field}"
+                )
+
+            if subfield is None:
+                value = stats[field]
+            else:
+                distribution = stats[field]
+                if not isinstance(distribution, dict) or subfield not in distribution:
+                    raise ValueError(
+                        f"Missing tokenizer segmentation: {language}/{subfield}"
+                    )
+                value = distribution[subfield]
+
+            values.append(render(value))
+
+        lines.append(
+            f"| {label} | {values[0]} | {values[1]} |"
+        )
+
+    lines.append("")
+    lines.extend([
+        "",
         "Word fertility uses whitespace-delimited words tokenized "
         "individually without special tokens.",
         "The byte-fallback share is not applicable to the original "
@@ -191,6 +344,94 @@ def format_tokenizer_results(json_path):
         "",
     ])
 
+    return "\n".join(lines)
+
+
+def format_tokenizer_provenance(json_path):
+    """Format saved tokenizer and raw-data provenance."""
+
+    json_path = Path(json_path)
+
+    if not json_path.is_file():
+        raise FileNotFoundError(json_path)
+
+    with json_path.open(encoding="utf-8") as file:
+        provenance = json.load(file)
+
+    expected_languages = ("it_dev", "en_reference")
+
+    if not isinstance(provenance, dict):
+        raise ValueError("Invalid tokenizer provenance.")
+
+    lines = [
+        "## Data and tokenizer provenance",
+        "",
+        "| Property | IT dev | EN reference |",
+        "|---|---|---|",
+    ]
+
+    fields = [
+        ("Raw document source", "raw_path"),
+        ("Raw SHA-256", "raw_sha256"),
+        ("Tokenizer", "tokenizer_path"),
+        ("Tokenizer SHA-256", "tokenizer_sha256"),
+    ]
+
+    for language in expected_languages:
+        if language not in provenance:
+            raise ValueError(f"Missing provenance: {language}")
+
+        entry = provenance[language]
+
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid provenance: {language}")
+
+        if entry.get("source_role") != language:
+            raise ValueError(f"Invalid source role: {language}")
+
+    for label, field in fields:
+        values = []
+
+        for language in expected_languages:
+            value = provenance[language].get(field)
+
+            if not isinstance(value, str) or not value:
+                raise ValueError(
+                    f"Missing provenance field: {language}/{field}"
+                )
+
+            if "\n" in value or "|" in value:
+                raise ValueError("Unsafe provenance table value.")
+
+            values.append(value)
+
+        lines.append(
+            f"| {label} | {values[0]} | {values[1]} |"
+        )
+
+    lines.extend(["", "### Sampling policy", ""])
+
+    for language in expected_languages:
+        sampling = provenance[language].get("sampling")
+
+        if not isinstance(sampling, dict):
+            raise ValueError(f"Missing sampling policy: {language}")
+
+        method = sampling.get("method")
+        document_limit = sampling.get("document_limit")
+
+        if method != "all_documents_in_saved_raw_split":
+            raise ValueError("Unexpected tokenizer sampling method.")
+
+        if document_limit is not None:
+            raise ValueError("Unexpected tokenizer document limit.")
+
+        lines.append(
+            f"- {language}: all documents in the saved raw split; "
+            "no subsampling."
+        )
+
+    lines.append("")
     return "\n".join(lines)
 
 def generate_loss_report(summary_path, output_dir):
@@ -219,6 +460,8 @@ def generate_track_f_report(
     benchmark_csv,
     tokenizer_json,
     output_dir,
+    status_csv=None,
+    tokenizer_provenance_json=None,
 ):
 
     output_dir = Path(output_dir)
@@ -227,6 +470,26 @@ def generate_track_f_report(
 
     benchmark_section = format_benchmark_results(benchmark_csv)
     tokenizer_section = format_tokenizer_results(tokenizer_json)
+
+    provenance_section = (
+        format_tokenizer_provenance(tokenizer_provenance_json)
+        if tokenizer_provenance_json is not None
+        else (
+            "## Data and tokenizer provenance\n\n"
+            "Provenance file not supplied. Dataset and tokenizer "
+            "identities cannot be verified from this report."
+        )
+    )
+
+    status_section = (
+        format_evaluation_status(status_csv)
+        if status_csv is not None
+        else (
+            "## Evaluation execution status\n\n"
+            "Not supplied: failed, interrupted and incomplete runs "
+            "cannot be assessed from benchmark metrics alone."
+        )
+    )
 
     loss_outputs = generate_loss_report(
         summary_path,
@@ -296,7 +559,11 @@ def generate_track_f_report(
         "",
         benchmark_section,
         "",
+        status_section,
+        "",
         tokenizer_section,
+        "",
+        provenance_section,
         "",
         "### Training and resource measurements",
         "",
@@ -363,7 +630,33 @@ def main():
     parser.add_argument(
         "--tokenizer-json", type=Path, default=None
     )
+    parser.add_argument(
+        "--status-csv", type=Path, default=None
+    )
+    parser.add_argument(
+        "--tokenizer-provenance-json",
+        type=Path,
+        default=None,
+    )
     args = parser.parse_args()
+    if (
+        args.tokenizer_provenance_json is not None
+        and (
+            args.benchmark_csv is None
+            or args.tokenizer_json is None
+        )
+    ):
+        parser.error(
+            "--tokenizer-provenance-json requires "
+            "--benchmark-csv and --tokenizer-json."
+        )
+
+    if args.status_csv is not None and (
+        args.benchmark_csv is None or args.tokenizer_json is None
+    ):
+        parser.error(
+            "--status-csv requires --benchmark-csv and --tokenizer-json."
+        )
     complete_report = (
         args.benchmark_csv is not None
         or args.tokenizer_json is not None
@@ -383,6 +676,8 @@ def main():
             benchmark_csv=args.benchmark_csv,
             tokenizer_json=args.tokenizer_json,
             output_dir=args.output,
+            status_csv=args.status_csv,
+            tokenizer_provenance_json=args.tokenizer_provenance_json,
         )
 
         print(f"REPORT: {result['report']}")

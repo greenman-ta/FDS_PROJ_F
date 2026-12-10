@@ -193,3 +193,65 @@ Scientific-full, exploratory and smoke results must remain distinguishable. Ital
 | Final experimental plots and report | Not executed |
 
 All scientific GPU executions and final-data inputs must be coordinated with Daniele. Do not represent unexecuted commands or synthetic results as completed experiments.
+
+## Evaluation status and complete Track F report
+Run all commands from the repository root with the evaluation
+environment activated.
+
+### Collect evaluation statuses
+Given saved evaluation directories containing `run.json` and,
+when completed successfully, `evaluation.json`:
+
+```bash
+python -m experiments.evaluate.analysis.collect_status \
+  --runs OUTPUT_DIR/baseline OUTPUT_DIR/run_a OUTPUT_DIR/run_b \
+  --output OUTPUT_DIR/evaluation_status.csv
+```
+
+The status CSV records completed, failed, interrupted, running
+and incomplete executions, plus English and Italian CE coverage
+(full, partial or unknown).
+
+The status collector does not invent missing evaluation metrics.
+
+### Generate complete report
+First generate the CE/PPL summary, benchmark CSV and tokenizer
+statistics using the commands documented above.
+
+Then run:
+```bash
+python -m experiments.evaluate.analysis.generate_report \
+  --summary OUTPUT_DIR/loss_summary.json \
+  --benchmark-csv OUTPUT_DIR/benchmark_metrics.csv \
+  --tokenizer-json OUTPUT_DIR/tokenizer/tokenizer_stats.json \
+  --tokenizer-provenance-json OUTPUT_DIR/tokenizer/tokenizer_provenance.json \
+  --status-csv OUTPUT_DIR/evaluation_status.csv \
+  --output OUTPUT_DIR/final_report
+```
+The output includes:
+- `REPORT.md` containing CE/PPL, benchmark results, sample counts
+  when available, tokenizer statistics, provenance and run statuses.
+- `loss_comparison.csv` and CE/PPL plots.
+- Benchmark plots separated by evaluation kind.
+
+The report distinguishes `scientific_full`, `exploratory` and
+`smoke` benchmark results. Failed and incomplete evaluations
+are surfaced separately from numeric results.
+
+### Execution evidence
+Verified locally on macOS ARM64 with Python 3.10:
+- 158 CPU tests passing.
+- Report generation and status/provenance integration tested
+  with synthetic fixtures.
+- CLI argument availability checked using `--help`.
+
+Not yet executed locally:
+- Full scientific evaluation of the original MiniPLE checkpoint.
+- GPU evaluation of continued-pretraining Runs A and B.
+- Final Italian test evaluation and real experimental report.
+
+These require actual prepared datasets, checkpoints and the
+evaluation environment. GPU execution remains coordinated by
+Daniele.
+
+Synthetic test results must not be reported as scientific results.
