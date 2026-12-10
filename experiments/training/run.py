@@ -17,6 +17,7 @@ from experiments.training.checkpointing import (
     build_checkpoint_payload,
     publish_permanent_checkpoint,
     restore_recovery_checkpoint,
+    save_checkpoint_atomically,
     save_recovery_checkpoint,
 )
 from pathlib import Path
@@ -272,6 +273,8 @@ def handle_training_update(
     monitor,
     monitoring_inputs: dict,
     scaler=None,
+    best_dev: dict | None = None,
+    published_validation: dict | None = None,
 ) -> None:
     """Log an update and perform the actions due at its token count."""
     run_id = run_metadata["run_id"]
@@ -281,8 +284,34 @@ def handle_training_update(
     total = update["consumed_tokens"]["total"]
 
     if events["monitoring"]:
-        validation = collect_monitoring_event(model, update, monitor=monitor, **monitoring_inputs)
-        log_event({**validation, "run_id": run_id})
+        if published_validation is None:
+            validation = collect_monitoring_event(
+                model, update, monitor=monitor, **monitoring_inputs
+            )
+        else:
+            validation = published_validation
+            for key, expected in (
+                ("run_id", run_id),
+                ("consumed_tokens", update["consumed_tokens"]),
+                ("completed_optimizer_steps", update["completed_optimizer_steps"]),
+            ):
+                if validation[key] != expected:
+                    raise ValueError(f"Published validation disagrees on {key}")
+        if best_dev is not None:
+            loss = validation["it"]["loss"]
+            if best_dev["loss"] is None or loss < best_dev["loss"]:
+                best_payload = build_checkpoint_payload(
+                    model,
+                    update,
+                    tokens_per_step=resolved_config["max_update_targets"],
+                    run_metadata=run_metadata,
+                    requested_milestone_tokens=None,
+                )
+                best_payload["cpt_metadata"]["it_dev_loss"] = loss
+                save_checkpoint_atomically(run_dir / "checkpoints" / "best.pt", best_payload)
+                best_dev["loss"] = loss
+        if published_validation is None:
+            log_event({**validation, "run_id": run_id})
 
     if events["permanent"] or events["recovery"]:
         payload = build_checkpoint_payload(
@@ -428,8 +457,44 @@ def execute_training(
     )
     loop_config = {field: config[field] for field in loop_fields}
 
-    with (run_dir / "training.jsonl").open("a", encoding="utf-8") as log_file:
+    best_dev = {"loss": None}
+    best_path = run_dir / "checkpoints" / "best.pt"
+    if best_path.exists():
+        saved_best = torch.load(best_path, map_location="cpu", weights_only=True)
+        metadata = saved_best["cpt_metadata"]
+        for key, expected in run_metadata.items():
+            if metadata.get(key) != expected:
+                raise ValueError(f"Best checkpoint metadata mismatch for {key}")
+        loss = metadata["it_dev_loss"]
+        if not math.isfinite(loss):
+            raise ValueError("Saved best Italian dev loss is not finite")
+        best_dev["loss"] = loss
+        del saved_best
+
+    log_path = run_dir / "training.jsonl"
+    published_validations = {}
+    logged_train_steps = set()
+    if log_path.is_file():
+        with log_path.open(encoding="utf-8") as previous_log:
+            for line in previous_log:
+                record = json.loads(line)
+                if record["run_id"] != run_metadata["run_id"]:
+                    raise ValueError("Training log contains a record from another run")
+                if record["event"] == "validation":
+                    total = record["consumed_tokens"]["total"]
+                    if total in published_validations:
+                        raise ValueError(f"Duplicate validation at {total} targets")
+                    published_validations[total] = record
+                elif record["event"] == "train":
+                    logged_train_steps.add(record["completed_optimizer_steps"])
+
+    with log_path.open("a", encoding="utf-8") as log_file:
         def log_event(record: dict) -> None:
+            if (
+                record["event"] == "train"
+                and record["completed_optimizer_steps"] in logged_train_steps
+            ):
+                record = {**record, "event": "train_replay"}
             log_file.write(json.dumps(record, allow_nan=False) + "\n")
             log_file.flush()
 
@@ -453,6 +518,10 @@ def execute_training(
                 log_event=log_event,
                 monitor=monitor,
                 monitoring_inputs=monitoring_inputs,
+                best_dev=best_dev,
+                published_validation=published_validations.get(
+                    update["consumed_tokens"]["total"]
+                ),
 
             )
 

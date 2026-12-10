@@ -96,13 +96,37 @@ def publish_permanent_checkpoint(
         registry = existing
 
     relative_path = path.relative_to(run_dir).as_posix()
-    if path.exists() or any(
-        entry["path"] == relative_path for entry in registry["checkpoints"]
-    ):
-        raise FileExistsError(f"Permanent checkpoint already exists: {path}")
+    matches = [
+        entry for entry in registry["checkpoints"] if entry["path"] == relative_path
+    ]
+    if len(matches) > 1:
+        raise ValueError(f"Duplicate registry entries for {path}")
+    if matches and not path.is_file():
+        raise FileNotFoundError(f"Registered checkpoint file is missing: {path}")
 
-    save_checkpoint_atomically(path, payload)
-    entry = build_checkpoint_entry(run_dir, path, metadata, is_final=is_final)
+    if path.exists():
+        entry = build_checkpoint_entry(run_dir, path, metadata, is_final=is_final)
+        if matches and matches[0] != entry:
+            raise ValueError(f"Existing checkpoint disagrees with its registry: {path}")
+
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+        for key in ("model_config", "step", "schedule", "cpt_metadata"):
+            if saved[key] != payload[key]:
+                raise ValueError(f"Existing checkpoint disagrees on {key}: {path}")
+        saved_weights = saved["model"]
+        current_weights = payload["model"]
+        if saved_weights.keys() != current_weights.keys() or any(
+            saved_weights[name].dtype != weights.dtype
+            or not torch.equal(saved_weights[name], weights.detach().cpu())
+            for name, weights in current_weights.items()
+        ):
+            raise ValueError(f"Existing checkpoint weights differ from replay: {path}")
+
+        if matches:
+            return path
+    else:
+        save_checkpoint_atomically(path, payload)
+        entry = build_checkpoint_entry(run_dir, path, metadata, is_final=is_final)
     registry["checkpoints"].append(entry)
     write_checkpoint_registry(run_dir, registry)
     return path
