@@ -33,6 +33,30 @@ def make_evaluation():
     }
 
 
+def make_scientific_evaluation():
+    """Build a complete synthetic scientific benchmark report."""
+
+    protocol = load_protocol()
+    report = make_evaluation()
+
+    report.update({
+        "evaluation_kind": "scientific_full",
+        "run_id": "synthetic_run_001",
+        "protocol_id": protocol["protocol_id"],
+        "checkpoint_sha256": "a" * 64,
+    })
+
+    for language in ("en", "it"):
+        report[language]["results"] = {
+            task["task"]: {
+                "acc,none": 0.42,
+                "acc_norm,none": 0.45,
+            }
+            for task in protocol["benchmark_tasks"][language]
+        }
+
+    return report
+
 def test_collects_benchmark_metrics(tmp_path):
     source = tmp_path / "evaluation.json"
     output = tmp_path / "benchmark_metrics.csv"
@@ -96,8 +120,10 @@ def test_rejects_missing_metrics(tmp_path):
         )
 
 def test_rejects_incomplete_scientific_evaluation(tmp_path):
-    report = make_evaluation()
-    report["evaluation_kind"] = "scientific_full"
+    report = make_scientific_evaluation()
+    report["it"]["results"].pop(
+        next(iter(report["it"]["results"]))
+    )
 
     source = tmp_path / "evaluation.json"
     source.write_text(json.dumps(report), encoding="utf-8")
@@ -111,8 +137,7 @@ def test_rejects_incomplete_scientific_evaluation(tmp_path):
 
 def test_accepts_complete_scientific_evaluation(tmp_path):
     protocol = load_protocol()
-    report = make_evaluation()
-    report["evaluation_kind"] = "scientific_full"
+    report = make_scientific_evaluation()
 
     for language in ("en", "it"):
         report[language]["results"] = {
@@ -137,8 +162,8 @@ def test_accepts_complete_scientific_evaluation(tmp_path):
 
 def test_rejects_null_scientific_metric(tmp_path):
     protocol = load_protocol()
-    report = make_evaluation()
-    report["evaluation_kind"] = "scientific_full"
+    report = make_scientific_evaluation()
+    report["en"]["results"]["hellaswag"]["acc,none"] = None
 
     for language in ("en", "it"):
         report[language]["results"] = {
@@ -155,6 +180,57 @@ def test_rejects_null_scientific_metric(tmp_path):
     source.write_text(json.dumps(report), encoding="utf-8")
 
     with pytest.raises(ValueError, match="Missing scientific metric value"):
+        collect_benchmarks(
+            [source],
+            tmp_path / "metrics.csv",
+        )
+
+
+@pytest.mark.parametrize(
+    "missing_field",
+    ["run_id", "protocol_id", "checkpoint_sha256"],
+)
+def test_rejects_missing_scientific_metadata(
+    tmp_path, missing_field
+):
+    report = make_scientific_evaluation()
+    report.pop(missing_field)
+
+    source = tmp_path / "evaluation.json"
+    source.write_text(json.dumps(report), encoding="utf-8")
+
+    with pytest.raises(
+        ValueError,
+        match=f"Scientific evaluation missing {missing_field}",
+    ):
+        collect_benchmarks(
+            [source],
+            tmp_path / "metrics.csv",
+        )
+
+
+def test_rejects_scientific_protocol_mismatch(tmp_path):
+    report = make_scientific_evaluation()
+    report["protocol_id"] = "different-protocol"
+
+    source = tmp_path / "evaluation.json"
+    source.write_text(json.dumps(report), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="protocol_id mismatch"):
+        collect_benchmarks(
+            [source],
+            tmp_path / "metrics.csv",
+        )
+
+
+def test_rejects_invalid_scientific_checkpoint_hash(tmp_path):
+    report = make_scientific_evaluation()
+    report["checkpoint_sha256"] = "invalid-hash"
+
+    source = tmp_path / "evaluation.json"
+    source.write_text(json.dumps(report), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid scientific checkpoint_sha256"):
         collect_benchmarks(
             [source],
             tmp_path / "metrics.csv",

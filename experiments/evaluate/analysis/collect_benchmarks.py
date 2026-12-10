@@ -47,6 +47,35 @@ def collect_benchmarks(evaluations, output_csv):
         protocol_id = report.get("protocol_id", "")
         checkpoint_sha256 = report.get("checkpoint_sha256", "")
 
+        if evaluation_kind == "scientific_full":
+            required_metadata = {
+                "run_id": run_id,
+                "protocol_id": protocol_id,
+                "checkpoint_sha256": checkpoint_sha256,
+            }
+
+            for field, value in required_metadata.items():
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(
+                        f"Scientific evaluation missing {field}."
+                    )
+
+            if protocol_id != protocol["protocol_id"]:
+                raise ValueError(
+                    "Scientific evaluation protocol_id mismatch."
+                )
+
+            if (
+                len(checkpoint_sha256) != 64
+                or any(
+                    char not in "0123456789abcdefABCDEF"
+                    for char in checkpoint_sha256
+                )
+            ):
+                raise ValueError(
+                    "Invalid scientific checkpoint_sha256."
+                )
+
         for language in ("en", "it"):
             language_report = report[language]
             results = language_report.get("results", {})

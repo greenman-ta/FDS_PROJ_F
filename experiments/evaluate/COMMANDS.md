@@ -14,7 +14,7 @@ Run Python modules with `python -m` to preserve repository-root imports.
 ```bash
 python -m pytest experiments/evaluate/tests/ -q
 ```
-Local validation on 10 December 2026: **129 tests passed**.
+Local validation on 10 December 2026: **136 tests passed**.
 
 Tests cover Italian dev/test loss, coverage validation, evaluation protocol, monitoring, checkpoint evaluation, benchmark collection, plotting and tokenizer statistics.
 
@@ -124,6 +124,36 @@ python -m experiments.evaluate.analysis.generate_report \
 The summary must be produced by the compatible CE/PPL
 comparison pipeline; do not pass a benchmark CSV or an
 individual checkpoint evaluation JSON as the summary.
+
+
+### Complete Track F report
+
+Once compatible CE/PPL summaries, benchmark metrics and tokenizer
+statistics are available, generate the combined report:
+
+```bash
+python -m experiments.evaluate.analysis.generate_report \
+  --summary OUTPUT_DIR/loss_summary.json \
+  --benchmark-csv OUTPUT_DIR/benchmark_metrics.csv \
+  --tokenizer-json OUTPUT_DIR/tokenizer/tokenizer_stats.json \
+  --output OUTPUT_DIR/final_report
+```
+
+This creates:
+
+- `REPORT.md`, following `templates/REPORT.md`.
+- `loss_comparison.csv` and CE/PPL plots.
+- Benchmark plots separated by evaluation kind.
+
+The command has been checked through CLI help and CPU integration
+tests using synthetic inputs. It has not been executed with
+the actual scientific evaluation outputs.
+
+Missing training metadata, GPU costs and experiment conclusions
+must be completed using genuine run artifacts. Smoke tests and
+exploratory evaluations must not be presented as complete scientific
+results.
+
 
 ### Protocol validation
 The protocol module does not expose a command-line interface.

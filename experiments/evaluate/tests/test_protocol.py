@@ -1,6 +1,6 @@
 import copy
 import json
-
+import copy
 import pytest
 
 from experiments.evaluate.protocol import (
@@ -109,4 +109,32 @@ def test_rejects_missing_benchmark_task(language):
     protocol["benchmark_tasks"][language].pop()
 
     with pytest.raises(ValueError, match="benchmark_tasks"):
+        validate_protocol(protocol)
+
+def test_rejects_non_exploratory_study_design():
+    from experiments.evaluate.protocol import (
+        load_protocol,
+        validate_protocol,
+    )
+    protocol = copy.deepcopy(load_protocol())
+    protocol["study_design"] = "confirmatory"
+    with pytest.raises(ValueError, match="study_design"):
+        validate_protocol(protocol)
+
+@pytest.mark.parametrize(
+    "field,invalid_value",
+    [
+        ("monitor_every_tokens", 50_000_000),
+        ("checkpoint_every_tokens", 100_000_000),
+    ],
+)
+def test_rejects_wrong_training_cadence(field, invalid_value):
+    from experiments.evaluate.protocol import (
+        load_protocol,
+        validate_protocol,
+    )
+    protocol = copy.deepcopy(load_protocol())
+    protocol[field] = invalid_value
+
+    with pytest.raises(ValueError, match=field):
         validate_protocol(protocol)

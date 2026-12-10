@@ -19,6 +19,7 @@ def validate_protocol(protocol: dict) -> dict:
 
     required_fields = (
         "protocol_id",
+        "study_design",
         "ce_batch_size",
         "ce_dtype",
         "benchmark_batch_size",
@@ -45,6 +46,11 @@ def validate_protocol(protocol: dict) -> dict:
     ):
         raise ValueError("protocol_id must be a non-empty string.")
 
+    if protocol["study_design"] != "exploratory":
+        raise ValueError(
+            "study_design must be 'exploratory'."
+        )
+
     for key in (
         "ce_batch_size",
         "monitor_every_tokens",
@@ -53,6 +59,15 @@ def validate_protocol(protocol: dict) -> dict:
         value = protocol[key]
         if type(value) is not int or value <= 0:
             raise ValueError(f"{key} must be a positive integer.")
+
+    if protocol["monitor_every_tokens"] != 10_000_000:
+        raise ValueError(
+            "monitor_every_tokens must be 10000000."
+        )
+    if protocol["checkpoint_every_tokens"] != 150_000_000:
+        raise ValueError(
+            "checkpoint_every_tokens must be 150000000."
+        )
 
     if protocol["ce_dtype"] not in (
         "auto", "float32", "float16", "bfloat16"

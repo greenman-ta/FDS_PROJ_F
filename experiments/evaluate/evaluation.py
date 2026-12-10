@@ -378,9 +378,11 @@ def evaluate_model(
     italian_data_dir = Path(italian_data_dir).expanduser().resolve()
     if type(scientific) is not bool:
         raise ValueError("scientific must be boolean.")
+    protocol_id = None
 
     if scientific:
         protocol = load_protocol()
+        protocol_id = protocol["protocol_id"]
 
         if limit is not None:
             raise ValueError(
@@ -572,6 +574,10 @@ def evaluate_model(
 
         report = {
             "experiment_id": experiment_id,
+            "run_id": metadata["run_id"],
+            "checkpoint": metadata["checkpoint"],
+            "checkpoint_sha256": metadata["checkpoint_sha256"],
+            "tokenizer_sha256": metadata["tokenizer_sha256"],
             "evaluation_kind": (
                 "scientific_full"
                 if scientific
@@ -581,6 +587,7 @@ def evaluate_model(
             "it": italian_report,
             "loss": loss_report,
             "loss_execution": loss_execution,
+            "protocol_id": protocol_id,
         }
 
         (output_dir / "evaluation.json").write_text(
