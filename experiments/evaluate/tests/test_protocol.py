@@ -13,7 +13,7 @@ def test_load_default_protocol():
     """The project protocol must load successfully."""
     protocol = load_protocol()
 
-    assert protocol["protocol_id"] == "track-f-evaluation-v1"
+    assert protocol["protocol_id"] == "track-f-evaluation-v2"
     assert protocol["english_frozen_targets"] == 262144
     assert protocol["it_dev_targets"] == "all"
     assert protocol["ce_batch_size"] == 4
@@ -124,7 +124,7 @@ def test_rejects_non_exploratory_study_design():
 @pytest.mark.parametrize(
     "field,invalid_value",
     [
-        ("monitor_every_tokens", 50_000_000),
+        ("monitor_every_tokens", 10_000_000),
         ("checkpoint_every_tokens", 100_000_000),
     ],
 )

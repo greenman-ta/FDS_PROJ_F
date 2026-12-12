@@ -1,5 +1,5 @@
 {
-  "protocol_id": "track-f-evaluation-v1",
+  "protocol_id": "track-f-evaluation-v2",
   "study_design": "exploratory",
   "ce_batch_size": 4,
   "ce_dtype": "auto",
@@ -85,7 +85,7 @@
   "it_dev_targets": "all",
   "it_dev_full_targets": 2000000,
   "it_test_targets": 5000000,
-  "monitor_every_tokens": 10000000,
+  "monitor_every_tokens": 50000000,
   "checkpoint_every_tokens": 150000000,
   "evaluation": {
     "baseline": true,

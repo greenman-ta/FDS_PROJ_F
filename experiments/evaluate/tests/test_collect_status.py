@@ -248,3 +248,70 @@ def test_classifies_italian_test_coverage(tmp_path):
     assert rows[0]["it_coverage"] == "full"
     assert rows[0]["it_targets"] == 5000000
     assert rows[0]["status"] == "completed"
+
+def test_collect_completed_italian_test_only(tmp_path):
+    run_dir = tmp_path / "it_test_attempt_01"
+    run_dir.mkdir()
+    run = {
+        "run_id": "it_test_attempt_01",
+        "experiment_id": "run_a",
+        "evaluation_kind": "italian_test_only",
+        "status": "completed",
+        "checkpoint": "/synthetic/model.pt",
+        "checkpoint_sha256": "a" * 64,
+        "requested_targets": 5_000_000,
+    }
+    report = {
+        "run_id": "it_test_attempt_01",
+        "evaluation_kind": "italian_test_only",
+        "language": "it",
+        "split": "test",
+        "checkpoint_sha256": "a" * 64,
+        "requested_targets": 5_000_000,
+        "evaluated_targets": 5_000_000,
+    }
+
+    (run_dir / "run.json").write_text(
+        json.dumps(run), encoding="utf-8"
+    )
+    (run_dir / "italian_test_loss.json").write_text(
+        json.dumps(report), encoding="utf-8"
+    )
+
+    output_csv = tmp_path / "status.csv"
+    rows = collect_status([run_dir], output_csv)
+
+    assert len(rows) == 1
+    assert rows[0]["status"] == "completed"
+    assert rows[0]["evaluation_kind"] == "italian_test_only"
+    assert rows[0]["it_coverage"] == "full"
+    assert rows[0]["it_targets"] == 5_000_000
+    assert rows[0]["en_coverage"] == "unknown"
+    assert rows[0]["evaluation_json"] == ""
+    assert rows[0]["italian_test_json"] == str(
+        run_dir / "italian_test_loss.json"
+    )
+
+    #a partial test evaluation must not count as complete
+    report["evaluated_targets"] = 4_000_000
+    (run_dir / "italian_test_loss.json").write_text(
+        json.dumps(report), encoding="utf-8"
+    )
+    partial_rows = collect_status(
+        [run_dir], tmp_path / "partial_status.csv"
+    )
+    assert partial_rows[0]["status"] == "incomplete"
+    assert partial_rows[0]["it_coverage"] == "partial"
+    assert partial_rows[0]["it_targets"] == 4_000_000
+
+    #restore full coverage but change the checkpoint identity
+    report["evaluated_targets"] = 5_000_000
+    report["checkpoint_sha256"] = "b" * 64
+    (run_dir / "italian_test_loss.json").write_text(
+        json.dumps(report), encoding="utf-8"
+    )
+    mismatched_rows = collect_status(
+        [run_dir], tmp_path / "mismatched_status.csv"
+    )
+    assert mismatched_rows[0]["status"] == "incomplete"
+    assert "identity mismatch" in mismatched_rows[0]["reason"]

@@ -208,34 +208,100 @@ def evaluate_italian_test(
     if not metadata_path.is_file():
         raise FileNotFoundError(metadata_path)
 
-    # Keep the test evaluation separate from EN/dev monitoring.
-    output_dir.mkdir(parents=True, exist_ok=True)
+
+    #every Italian test evaluation must have a fresh attempt directory
+    #never overwrite previous logs or successful results
+    if output_dir.exists():
+        raise FileExistsError(
+            f"Italian test output directory already exists: {output_dir}"
+        )
+
+    output_dir.mkdir(parents=True, exist_ok=False)
+
 
     report_path = output_dir / "italian_test_loss.json"
     log_path = output_dir / "italian_test_loss.log"
 
-    print("Italian TEST loss evaluation in progress...", flush=True)
+    run_metadata = {
+        "run_id": output_dir.name,
+        "evaluation_kind": "italian_test_only",
+        "checkpoint": str(checkpoint),
+        "checkpoint_sha256": sha256_file(checkpoint),
+        "italian_data_dir": str(italian_data_dir),
+        "language": "it",
+        "split": "test",
+        "requested_targets": target_count,
+        "batch_size": batch_size,
+        "loss_device": device_spec,
+        "loss_dtype": dtype_spec,
+    }
 
-    with log_path.open("w", encoding="utf-8") as log:
-        with redirect_stdout(log), redirect_stderr(log):
-            try:
-                report = evaluate_italian_checkpoint(
-                    checkpoint=checkpoint,
-                    data_dir=italian_data_dir,
-                    batch_size=batch_size,
-                    device_spec=device_spec,
-                    dtype_spec=dtype_spec,
-                    target_count=target_count,
-                    split="test",
-                )
-            except BaseException:
-                traceback.print_exc()
-                raise
+    with track_run(output_dir, run_metadata):
+        print(
+            "Italian TEST loss evaluation in progress...",
+            flush=True,
+        )
 
-    report_path.write_text(
-        json.dumps(report, indent=2) + "\n",
-        encoding="utf-8",
-    )
+        with log_path.open("w", encoding="utf-8") as log:
+            with redirect_stdout(log), redirect_stderr(log):
+                try:
+                    report = evaluate_italian_checkpoint(
+                        checkpoint=checkpoint,
+                        data_dir=italian_data_dir,
+                        batch_size=batch_size,
+                        device_spec=device_spec,
+                        dtype_spec=dtype_spec,
+                        target_count=target_count,
+                        split="test",
+                    )
+                except BaseException:
+                    traceback.print_exc()
+                    raise
+        report = {
+            **report,
+            "run_id": output_dir.name,
+            "evaluation_kind": "italian_test_only",
+            "language": "it",
+            "split": "test",
+            "requested_targets": target_count,
+            "italian_data_dir": str(italian_data_dir),
+        }
+
+        required_fields = (
+            "checkpoint_sha256",
+            "tokenizer_sha256",
+            "validation_sha256",
+            "evaluated_targets",
+            "device",
+            "dtype",
+            "attention_backend",
+            "loss_backend",
+        )
+
+        missing = [
+            field for field in required_fields
+            if report.get(field) is None
+        ]
+        if missing:
+            raise ValueError(
+                "Incomplete Italian test result: "
+                + ", ".join(missing)
+            )
+        if report["checkpoint_sha256"] != run_metadata["checkpoint_sha256"]:
+            raise ValueError(
+                "Italian test checkpoint identity mismatch."
+            )
+        if report["evaluated_targets"] != target_count:
+            raise ValueError(
+                "Italian test evaluated-target count mismatch."
+            )
+
+        temporary_path = report_path.with_suffix(".json.tmp")
+        temporary_path.write_text(
+            json.dumps(report, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(report_path)
 
     return report
 
@@ -325,8 +391,6 @@ def validate_scientific_loss_metadata(loss_report: dict) -> None:
             )
 
 def validate_scientific_coverage(loss_report: dict, protocol: dict) -> None:
-    """Verify actual CE coverage before accepting a scientific result."""
-
     expected = {
         "en": (
             "validation_tokens",

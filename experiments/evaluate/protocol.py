@@ -60,9 +60,9 @@ def validate_protocol(protocol: dict) -> dict:
         if type(value) is not int or value <= 0:
             raise ValueError(f"{key} must be a positive integer.")
 
-    if protocol["monitor_every_tokens"] != 10_000_000:
+    if protocol["monitor_every_tokens"] != 50_000_000:
         raise ValueError(
-            "monitor_every_tokens must be 10000000."
+            "monitor_every_tokens must be 50000000."
         )
     if protocol["checkpoint_every_tokens"] != 150_000_000:
         raise ValueError(

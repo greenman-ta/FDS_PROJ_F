@@ -381,11 +381,11 @@ def test_evaluate_italian_test_is_independent(tmp_path, monkeypatch):
         encoding="utf-8",
     )
 
-    output_dir = tmp_path / "results"
-    output_dir.mkdir()
-
-    dev_report = output_dir / "italian_loss.json"
-    en_report = output_dir / "english_loss.json"
+    dev_output_dir = tmp_path / "dev_results"
+    dev_output_dir.mkdir()
+    dev_report = dev_output_dir / "italian_loss.json"
+    en_report = dev_output_dir / "english_loss.json"
+    output_dir = tmp_path / "test_results"
 
     dev_report.write_text("existing-dev", encoding="utf-8")
     en_report.write_text("existing-en", encoding="utf-8")
@@ -400,6 +400,7 @@ def test_evaluate_italian_test_is_independent(tmp_path, monkeypatch):
         ),
     )
 
+
     def fake_italian_checkpoint(**kwargs):
         calls.append(("checkpoint", kwargs["split"]))
         return {
@@ -407,6 +408,16 @@ def test_evaluate_italian_test_is_independent(tmp_path, monkeypatch):
             "loss": 2.0,
             "perplexity": 7.389,
             "evaluated_targets": kwargs["target_count"],
+            "validation_tokens": kwargs["target_count"],
+            "checkpoint_sha256": evaluation.sha256_file(checkpoint),
+            "tokenizer_sha256": "b" * 64,
+            "validation_sha256": "c" * 64,
+            "batch_size": kwargs["batch_size"],
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "attention_backend": "sdpa",
+            "loss_backend": "chunked",
+            "full_vocabulary": True,
         }
 
     monkeypatch.setattr(
@@ -619,3 +630,44 @@ def test_rejects_missing_scientific_loss_metadata(missing_field):
 
     with pytest.raises(ValueError, match=missing_field):
         evaluation.validate_scientific_loss_metadata(report)
+
+def test_italian_test_rejects_existing_output_directory(
+    tmp_path, monkeypatch
+):
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"synthetic-checkpoint")
+
+    italian_dir = tmp_path / "italian"
+    italian_dir.mkdir()
+    (italian_dir / "metadata.json").write_text(
+        "{}", encoding="utf-8"
+    )
+
+    output_dir = tmp_path / "existing_attempt"
+    output_dir.mkdir()
+
+    existing_result = output_dir / "italian_test_loss.json"
+    existing_result.write_text(
+        "previous-success", encoding="utf-8"
+    )
+
+    monkeypatch.setattr(
+        evaluation,
+        "italian_validation_files",
+        lambda path, split="dev": None,
+    )
+
+    with pytest.raises(FileExistsError):
+        evaluation.evaluate_italian_test(
+            checkpoint=checkpoint,
+            italian_data_dir=italian_dir,
+            output_dir=output_dir,
+            target_count=500,
+            batch_size=2,
+            device_spec="cpu",
+            dtype_spec="fp32",
+        )
+
+    assert existing_result.read_text(
+        encoding="utf-8"
+    ) == "previous-success"

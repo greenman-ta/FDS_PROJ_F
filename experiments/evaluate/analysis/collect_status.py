@@ -17,6 +17,7 @@ FIELDS = [
     "reason",
     "run_json",
     "evaluation_json",
+    "italian_test_json",
 ]
 
 def classify_loss_coverage(evaluation, protocol):
@@ -69,6 +70,39 @@ def classify_loss_coverage(evaluation, protocol):
     return result
 
 
+def classify_italian_test_coverage(report, protocol):
+    result = {
+        "en_coverage": "unknown",
+        "it_coverage": "unknown",
+        "en_targets": "",
+        "it_targets": "",
+    }
+
+    if not isinstance(report, dict):
+        return result
+    if (
+        report.get("evaluation_kind") != "italian_test_only"
+        or report.get("language") != "it"
+        or report.get("split") != "test"
+    ):
+        return result
+
+    targets = report.get("evaluated_targets")
+    expected = protocol["it_test_targets"]
+
+    if type(targets) is not int or targets <= 0:
+        return result
+    if targets > expected:
+        raise ValueError(
+            "Italian test evaluated targets exceed full coverage."
+        )
+
+    result["it_targets"] = targets
+    result["it_coverage"] = (
+        "full" if targets == expected else "partial"
+    )
+    return result
+
 def collect_status(run_dirs, output_csv):
     rows = []
     protocol = load_protocol()
@@ -77,6 +111,7 @@ def collect_status(run_dirs, output_csv):
 
         run_path = run_dir / "run.json"
         evaluation_path = run_dir / "evaluation.json"
+        test_path = run_dir / "italian_test_loss.json"
 
         if not run_path.is_file():
             raise FileNotFoundError(run_path)
@@ -91,8 +126,15 @@ def collect_status(run_dirs, output_csv):
             raise ValueError(f"Invalid run status: {status}")
 
         evaluation = None
-        if evaluation_path.is_file():
-            with evaluation_path.open(encoding="utf-8") as file:
+
+        kind = run.get("evaluation_kind")
+        is_italian_test = kind == "italian_test_only"
+
+        result_path = test_path if is_italian_test else evaluation_path
+        evaluation = None
+
+        if result_path.is_file():
+            with result_path.open(encoding="utf-8") as file:
                 evaluation = json.load(file)
 
         reason = run.get("error", "") or ""
@@ -100,27 +142,50 @@ def collect_status(run_dirs, output_csv):
 
         if status == "completed" and evaluation is None:
             effective_status = "incomplete"
-            reason = "Completed run without evaluation.json"
+            reason = f"Completed run without {result_path.name}"
 
         if (
             status == "completed"
             and evaluation is not None
-            and evaluation.get("evaluation_kind")
-            != run.get("evaluation_kind")
+            and evaluation.get("evaluation_kind") != kind
         ):
             effective_status = "incomplete"
             reason = "Evaluation kind mismatch"
 
-        coverage = (
-            classify_loss_coverage(evaluation, protocol)
-            if evaluation is not None
-            else {
-                "en_coverage": "unknown",
-                "it_coverage": "unknown",
-                "en_targets": "",
-                "it_targets": "",
-            }
-        )
+        if is_italian_test:
+            coverage = classify_italian_test_coverage(
+                evaluation, protocol
+            )
+
+            if status == "completed" and evaluation is not None:
+                if (
+                    evaluation.get("run_id") !=
+                    run.get("run_id", run_dir.name)
+                    or evaluation.get("checkpoint_sha256") !=
+                    run.get("checkpoint_sha256")
+                    or evaluation.get("requested_targets") !=
+                    run.get("requested_targets")
+                ):
+                    effective_status = "incomplete"
+                    reason = "Italian test attempt identity mismatch"
+
+                elif coverage["it_coverage"] != "full":
+                    effective_status = "incomplete"
+                    reason = (
+                        "Italian test has missing or partial "
+                        "target coverage"
+                    )
+        else:
+            coverage = (
+                classify_loss_coverage(evaluation, protocol)
+                if evaluation is not None
+                else {
+                    "en_coverage": "unknown",
+                    "it_coverage": "unknown",
+                    "en_targets": "",
+                    "it_targets": "",
+                }
+            )
         if (
             effective_status == "completed"
             and run.get("evaluation_kind") == "scientific_full"
@@ -141,7 +206,13 @@ def collect_status(run_dirs, output_csv):
             "run_json": str(run_path),
             "evaluation_json": (
                 str(evaluation_path)
-                if evaluation is not None else ""
+                if evaluation is not None and not is_italian_test
+                else ""
+            ),
+            "italian_test_json": (
+                str(test_path)
+                if evaluation is not None and is_italian_test
+                else ""
             ),
             **coverage,
         })

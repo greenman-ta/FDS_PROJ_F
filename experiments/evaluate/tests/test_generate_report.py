@@ -19,7 +19,8 @@ from pathlib import Path
 from experiments.evaluate.analysis.generate_report import (
     format_tokenizer_provenance,
 )
-
+import sys
+import math
 def make_result(it_loss, en_loss, it_hash="italian-dev"):
     return {
         "protocol_id": "track-f-evaluation-v1",
@@ -591,3 +592,105 @@ def test_format_tokenizer_provenance(tmp_path):
     assert "a" * 64 in markdown
     assert "b" * 64 in markdown
     assert "no subsampling" in markdown
+
+def test_generate_report_cli_with_training_curves(
+    tmp_path, monkeypatch
+):
+    summary_path = tmp_path / "summary.json"
+    benchmark_csv = tmp_path / "benchmarks.csv"
+    tokenizer_json = tmp_path / "tokenizer.json"
+    curves_csv = tmp_path / "training_curves.csv"
+    output_dir = tmp_path / "report"
+    calls = []
+    def fake_complete_report(**kwargs):
+        calls.append(kwargs)
+        output = Path(kwargs["output_dir"])
+        output.mkdir(parents=True, exist_ok=True)
+        report = output / "REPORT.md"
+        report.write_text(
+            "# Track F scientific report\n",
+            encoding="utf-8",
+        )
+        return {
+            "report": report,
+            "loss_outputs": {"csv": output / "loss_comparison.csv"},
+            "benchmark_plots": {},
+        }
+    monkeypatch.setattr(
+        generate_report,
+        "generate_track_f_report",
+        fake_complete_report,
+    )
+    fields = [
+        "experiment_id",
+        "training_run_id",
+        "language",
+        "split",
+        "cpt_tokens_total",
+        "loss",
+        "perplexity",
+        "evaluated_targets",
+        "protocol_id",
+        "data_sha256",
+    ]
+    with curves_csv.open(
+        "w", newline="", encoding="utf-8"
+    ) as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+
+        for language, split, targets in (
+            ("it", "dev", 2_000_000),
+            ("en", "frozen", 262_144),
+        ):
+            for experiment, tokens, loss in (
+                ("baseline", 0, 3.2),
+                ("run_a", 50_000_000, 3.0),
+                ("run_b", 50_000_000, 3.1),
+            ):
+                writer.writerow({
+                    "experiment_id": experiment,
+                    "training_run_id": experiment,
+                    "language": language,
+                    "split": split,
+                    "cpt_tokens_total": tokens,
+                    "loss": loss,
+                    "perplexity": math.exp(loss),
+                    "evaluated_targets": targets,
+                    "protocol_id": "track-f-evaluation-v2",
+                    "data_sha256": f"{language}_synthetic_hash",
+                })
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_report",
+            "--summary", str(summary_path),
+            "--output", str(output_dir),
+            "--benchmark-csv", str(benchmark_csv),
+            "--tokenizer-json", str(tokenizer_json),
+            "--training-curves-csv", str(curves_csv),
+        ],
+    )
+
+    generate_report.main()
+    assert len(calls) == 1
+    assert calls[0]["summary_path"] == summary_path
+    report_path = output_dir / "REPORT.md"
+    markdown = report_path.read_text(encoding="utf-8")
+    assert "## Continued pretraining learning curves" in markdown
+    for language in ("it", "en"):
+        for metric in ("loss", "perplexity"):
+            filename = (
+                f"{language}_{metric}_vs_cpt_tokens.png"
+            )
+            relative = f"training_curves/{filename}"
+
+            assert relative in markdown
+
+            image = output_dir / relative
+            assert image.is_file()
+            assert image.read_bytes().startswith(
+                b"\x89PNG\r\n\x1a\n"
+            )

@@ -255,3 +255,147 @@ evaluation environment. GPU execution remains coordinated by
 Daniele.
 
 Synthetic test results must not be reported as scientific results.
+
+## Final Italian test evaluation (reserved holdout)
+The Italian test set is reserved for the concluding scientific evaluation of the original model and final Run A/Run B checkpoints.
+
+Do not evaluate the test split during training monitoring, development, model selection or hyperparameter tuning.
+
+The test-only API is already implemented in
+`experiments.evaluate.evaluation.evaluate_italian_test`.
+No additional public CLI is required.
+
+### Environment variables
+Run from the repository root with the evaluation environment active.
+Set these variables to the real prepared data and selected checkpoint:
+
+```bash
+export CPT_IT_TOKENS="/path/to/final_corpus/it/tokens"
+export CPT_TEST_CHECKPOINT="/path/to/selected/checkpoint.pt"
+export CPT_TEST_OUTPUT="/path/to/new/test_attempt_directory"
+```
+
+`CPT_IT_TOKENS` must contain the test token file, tokenizer and
+validated metadata. `CPT_TEST_CHECKPOINT` identifies exactly one
+original/final-A/final-B checkpoint.
+
+`CPT_TEST_OUTPUT` must refer to a directory that does not exist yet.
+Use a new directory for every attempt, including retries.
+
+### Run the final test
+```bash
+python - <<'PY'
+import os
+from pathlib import Path
+from experiments.evaluate.evaluation import evaluate_italian_test
+
+evaluate_italian_test(
+    checkpoint=Path(os.environ["CPT_TEST_CHECKPOINT"]),
+    italian_data_dir=Path(os.environ["CPT_IT_TOKENS"]),
+    output_dir=Path(os.environ["CPT_TEST_OUTPUT"]),
+    target_count=5_000_000,
+    batch_size=4,
+    device_spec="cuda",
+    dtype_spec="bf16",
+)
+PY
+```
+Execute separately for original, final A and final B using distinct output directories.
+
+### Expected artifacts and provenance
+Each attempt produces `run.json`, with the explicit
+`italian_test_only` evaluation kind and execution status.
+
+A successful attempt also produces:
+- `italian_test_loss.json` with full-vocabulary CE/PPL, actual
+  evaluated targets, checkpoint/data/tokenizer hashes and
+  resolved device/dtype/backend settings.
+- `italian_test_loss.log` with the original evaluator output.
+
+The full scientific Italian test covers 5,000,000 target tokens, including the correctly weighted final partial sequence.
+
+The status collector reads `italian_test_loss.json` for test-only attempts without requiring English or development evaluation files.
+
+Use the existing status collector to include the final-test attempt directories in `evaluation_status.csv`.
+
+No real GPU test evaluation has been executed by the CPU tests.
+
+## Offline scientific loss comparison
+Generate `summary.json` from three previously completed
+`scientific_full` evaluation attempts.
+
+Run from the repository root:
+```bash
+python -m experiments.evaluate.analysis.build_loss_summary \
+  --baseline /path/to/baseline/evaluation_attempt \
+  --run-a /path/to/run_a/evaluation_attempt \
+  --run-b /path/to/run_b/evaluation_attempt \
+  --output /path/to/reports/summary.json
+```
+Each input directory must contain:
+- `run.json` with status `completed`.
+- `evaluation.json` with the matching run/checkpoint identity.
+- Full EN frozen and IT dev loss measurements under `loss`.
+
+The adapter reads only saved JSON files. It does not reload checkpoints or rerun model evaluation.
+
+The baseline and both CPT runs must use compatible protocol, tokenizer, datasets, target coverage and loss execution settings.
+
+Generate the loss comparison CSV:
+```bash
+python - <<'PY'
+from experiments.evaluate.analysis.compare_losses import compare_losses
+
+compare_losses(
+    "/path/to/reports/summary.json",
+    "/path/to/reports/loss_comparison.csv",
+)
+PY
+```
+The reserved Italian test results are separate and must not be included in this development-loss comparison.
+
+## Offline CPT learning curves
+Build learning curves from the actual validation events recorded during continued pretraining.
+
+The original scientific-full evaluation is used as the baseline at zero additional CPT tokens. Run A and Run B are read from their saved `training.jsonl` and `resolved_config.json` files.
+
+No model checkpoint is loaded and no GPU evaluation is executed.
+
+### Collect monitoring results
+Run from the repository root:
+```bash
+python -m experiments.evaluate.analysis.collect_training_curves \
+  --summary /path/to/reports/summary.json \
+  --run-a /path/to/training/run_a \
+  --run-b /path/to/training/run_b \
+  --output /path/to/reports/training_curves.csv
+```
+The collector preserves actual `consumed_tokens.total`, `consumed_tokens.it` and `consumed_tokens.en` values.
+
+Only `validation` events become curve points. Training and replayed training events are excluded. Missing validation points are never interpolated.
+
+The CSV includes experiment/run identity, evaluation split, CE/PPL, target coverage, protocol, dataset hash and available provenance metadata.
+
+### Generate the four learning-curve plots
+```bash
+python -m experiments.evaluate.analysis.plot_training_curves \
+  --csv /path/to/reports/training_curves.csv \
+  --output-dir /path/to/reports/training_curves
+```
+This produces:
+- `it_loss_vs_cpt_tokens.png`
+- `it_perplexity_vs_cpt_tokens.png`
+- `en_loss_vs_cpt_tokens.png`
+- `en_perplexity_vs_cpt_tokens.png`
+Run A and Run B are compared using actual additional CPT tokens on the horizontal axis.
+
+### Include curves in the complete scientific report
+Add the following option to the existing complete-report command:
+```bash
+--training-curves-csv /path/to/reports/training_curves.csv
+```
+The complete report still requires `--summary`, `--output`,
+`--benchmark-csv` and `--tokenizer-json`.
+The four curves are added to `REPORT.md`, alongside the existing endpoint loss comparisons and benchmark figures.
+
+Monitoring results are development measurements, not reserved Italian test measurements.

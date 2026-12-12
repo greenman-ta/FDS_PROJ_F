@@ -1,72 +1,176 @@
+
 # Evaluation CLI Integration
-## Scope
-The public evaluation entry point is
-`experiments/run_evaluation.py`.
 
-This file is shared and must be modified by the project
-coordinator, not by the evaluation branch.
+## Ownership and scope
 
-## Italian dev loss coverage
-`experiments/evaluate/evaluation.py` supports:
+The public entry point is `experiments/run_evaluation.py`.
+It belongs to the project coordinator and must not be modified
+directly by the evaluation branch.
+
+The evaluation coordinator already supports:
 
 ```python
-evaluate_model(
-    ...,
-    italian_target_count: int | None = None,
-)
+def evaluate_model(
+    checkpoint,
+    data_dir,
+    italian_data_dir,
+    output_dir,
+    experiment_id,
+    batch_size=1,
+    limit=None,
+    loss_batch_size=4,
+    loss_device="auto",
+    loss_dtype="auto",
+    italian_target_count=None,
+    scientific=False,
+):
+    ...
 ```
 
-The argument is forwarded through `evaluate_losses()`
-to `evaluate_italian_checkpoint()`.
+This document specifies the minimal required change to the
+shared CLI. No new evaluation runner or scoring pipeline is needed.
 
-The scientific Italian dev evaluation uses 2,000,000
-target tokens. English frozen loss evaluation remains
-fixed at 262,144 targets.
+## 1. Add parser arguments
 
-## Requested CLI change
-Add an optional argument to the existing parser:
+Add the following arguments to the existing parser in
+`experiments/run_evaluation.py`:
 
 ```python
 parser.add_argument(
     "--italian-target-count",
     type=int,
     default=None,
-    help="Number of Italian dev targets for loss evaluation",
+    help="Number of Italian dev targets for loss evaluation.",
+)
+
+parser.add_argument(
+    "--scientific",
+    action="store_true",
+    help="Require complete scientific CE and benchmark coverage.",
 )
 ```
 
-Forward it to the existing `evaluate_model()` invocation:
+The existing mutually exclusive `--full` and `--limit` arguments
+must remain unchanged.
+
+## 2. Add argument validation
+
+After `args = parser.parse_args()` and alongside the existing
+input checks, add:
+
+```python
+if (
+    args.italian_target_count is not None
+    and args.italian_target_count < 1
+):
+    parser.error("--italian-target-count must be positive.")
+
+if args.scientific and not args.full:
+    parser.error("--scientific requires --full.")
+
+if args.scientific and args.limit is not None:
+    parser.error("--scientific cannot be used with --limit.")
+```
+
+`--scientific` is opt-in. The default remains `False`, preserving
+the existing smoke and exploratory evaluation paths.
+
+`--full` controls unlimited benchmark coverage, not Italian dev
+loss coverage. Full dev loss coverage must be explicitly requested
+or resolved by the scientific evaluation coordinator.
+
+## 3. Forward arguments to evaluate_model
+
+In the existing `evaluate_model(...)` call, add:
 
 ```python
 italian_target_count=args.italian_target_count,
+scientific=args.scientific,
 ```
 
-Do not replace the existing evaluation CLI or change
-benchmark task definitions.
+Do not duplicate the scientific protocol checks in the parser.
+The evaluation coordinator is responsible for validation of:
 
-The current `--full` flag controls benchmark coverage.
-It must not implicitly change Italian loss coverage.
+- Benchmark batch size 8, zero-shot scoring and unlimited coverage.
+- Italian dev CE coverage of 2,000,000 target tokens.
+- English frozen CE coverage of 262,144 target tokens.
+- Original task definitions, preprocessing, revisions and scoring.
+- Protocol identity, source data and resolved execution metadata.
 
-## Example
-After the coordinator applies the CLI change, an
-evaluation can request complete Italian dev coverage
-by passing:
+The scientific run must produce `evaluation_kind="scientific_full"`
+with a nonempty `protocol_id`. The existing coordinator performs
+these checks when `scientific=True` is forwarded.
 
-```text
---italian-target-count 2000000
-```
+## 4. Scientific baseline example
 
-The default `None` preserves the scorer's legacy
-262,144-target behavior and must be identified as
-prefix/smoke coverage rather than complete dev coverage.
+**Only executable after the project coordinator applies the
+shared-CLI changes above. This is not a completed GPU run.**
 
-## Verification
-The evaluator records requested coverage in run
-metadata and actual evaluated targets in its loss
-report and human-readable summary.
-
-CPU forwarding tests:
+Run from the repository root, with `CPT_IT_TOKENS` pointing to
+the final Italian corpus's `it/tokens` directory:
 
 ```bash
-python -m pytest experiments/evaluate/tests/test_evaluation.py -v
+python -m experiments.run_evaluation \
+  --experiment-id exp00_baseline \
+  --checkpoint baselines/50b/final_l3_mix.pt \
+  --data-dir baselines/validation \
+  --italian-data-dir "$CPT_IT_TOKENS" \
+  --full \
+  --scientific \
+  --batch-size 8 \
+  --loss-batch-size 4 \
+  --loss-device cuda \
+  --loss-dtype bf16 \
+  --italian-target-count 2000000
 ```
+
+For Run A and Run B development evaluation, use the same
+scientific options with their respective checkpoints and
+experiment identifiers.
+
+The public CLI creates a fresh output directory for each
+attempt. A successful scientific run should produce:
+
+- `run.json` with completed status and execution metadata.
+- Original benchmark and loss component outputs.
+- `evaluation.json` with scientific-full classification,
+  protocol identity, actual CE coverage and resolved settings.
+- `summary.txt`.
+
+The default `italian_target_count=None` retains the historical
+262,144-target dev prefix outside scientific mode. Such results
+must not be represented as full scientific dev coverage.
+
+## 5. Final Italian test
+
+The reserved Italian test set is evaluated only for the original
+model and final Run A/Run B checkpoints, after development and
+checkpoint selection are complete.
+
+Use the existing
+`experiments.evaluate.evaluation.evaluate_italian_test`
+Python API. Do not add a second public CLI or run the test during
+training monitoring.
+
+The exact command and fresh-attempt output policy are documented
+in `experiments/evaluate/COMMANDS.md`.
+
+## 6. Verification and handoff
+
+The coordinator should verify that both new flags appear in:
+
+```bash
+python -m experiments.run_evaluation --help
+```
+
+After integration, a scientific invocation must reach
+`evaluate_model(scientific=True, italian_target_count=2000000)`.
+A smoke invocation using `--limit` must remain available.
+
+Evaluation-side CPU tests:
+
+```bash
+python -m pytest experiments/evaluate/tests/test_evaluation.py -q
+```
+
+No scientific GPU execution has been completed by this document.

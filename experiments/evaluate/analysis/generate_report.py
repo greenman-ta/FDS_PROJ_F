@@ -6,7 +6,9 @@ import csv
 import math
 import json
 from experiments.evaluate.analysis.plot_benchmarks import plot_benchmarks
-
+from experiments.evaluate.analysis.plot_training_curves import (
+    plot_training_curves,
+)
 def format_benchmark_results(csv_path):
     csv_path = Path(csv_path)
     if not csv_path.is_file():
@@ -634,6 +636,12 @@ def main():
         "--status-csv", type=Path, default=None
     )
     parser.add_argument(
+        "--training-curves-csv",
+        type=Path,
+        default=None,
+        help="Offline CPT monitoring curves CSV.",
+    )
+    parser.add_argument(
         "--tokenizer-provenance-json",
         type=Path,
         default=None,
@@ -657,6 +665,20 @@ def main():
         parser.error(
             "--status-csv requires --benchmark-csv and --tokenizer-json."
         )
+        parser.add_argument(
+            "--training-curves-csv",
+            type=Path,
+            default=None,
+            help="Offline CPT monitoring curves CSV.",
+        )
+    if args.training_curves_csv is not None and (
+        args.benchmark_csv is None
+        or args.tokenizer_json is None
+    ):
+        parser.error(
+            "--training-curves-csv requires "
+            "--benchmark-csv and --tokenizer-json."
+        )
     complete_report = (
         args.benchmark_csv is not None
         or args.tokenizer_json is not None
@@ -679,6 +701,58 @@ def main():
             status_csv=args.status_csv,
             tokenizer_provenance_json=args.tokenizer_provenance_json,
         )
+
+        if args.training_curves_csv is not None:
+            curve_dir = args.output / "training_curves"
+            curve_plots = plot_training_curves(
+                args.training_curves_csv,
+                curve_dir,
+            )
+            curve_section = [
+                "",
+                "## Continued pretraining learning curves",
+                "",
+                "The horizontal axis represents actual additional "
+                "CPT tokens consumed, not optimizer steps.",
+                "",
+                "The original model is shown at zero additional "
+                "CPT tokens. Missing monitoring events are not "
+                "interpolated.",
+                "",
+            ]
+            for language, split in (
+                ("it", "Italian dev"),
+                ("en", "English frozen"),
+            ):
+                curve_section.extend([
+                    f"### {split}",
+                    "",
+                ])
+
+                for metric, label in (
+                    ("loss", "Cross-entropy"),
+                    ("perplexity", "Perplexity"),
+                ):
+                    filename = (
+                        f"{language}_{metric}_vs_cpt_tokens.png"
+                    )
+                    relative_path = (
+                        Path("training_curves") / filename
+                    )
+
+                    curve_section.extend([
+                        f"**{label}**",
+                        "",
+                        f"![{split} {label}]({relative_path.as_posix()})",
+                        "",
+                    ])
+
+            report_path = result["report"]
+
+            with report_path.open("a", encoding="utf-8") as file:
+                file.write("\n".join(curve_section) + "\n")
+
+            print(f"Training curve plots: {len(curve_plots)}")
 
         print(f"REPORT: {result['report']}")
         print(f"CE/PPL CSV: {result['loss_outputs']['csv']}")
