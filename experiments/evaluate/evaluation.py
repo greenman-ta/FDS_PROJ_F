@@ -23,6 +23,8 @@ from experiments.evaluate.italian_loss import (
 )
 
 from scripts.evaluate_loss import validation_files, SEQUENCES, SEQ_LEN
+from experiments.evaluate.protocol import load_protocol
+import math
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,7 +54,6 @@ def track_run(output_dir: Path, metadata: dict):
     }
 
     def save_state():
-        # Replace the previous state only after writing the complete JSON.
         temporary = path.with_suffix(".json.tmp")
         temporary.write_text(
             json.dumps(state, indent=2, ensure_ascii=False) + "\n",
@@ -89,14 +90,31 @@ def evaluate_losses(
     batch_size: int = 4,
     device_spec: str = "auto",
     dtype_spec: str = "auto",
+    italian_target_count: int | None = None,
+    italian_split: str = "dev",
 ) -> dict:
     """Evaluate English and Italian loss with matching execution settings."""
     if batch_size < 1:
         raise ValueError("batch_size must be positive.")
 
-    # Validate both holdouts before loading either model.
+    if italian_split not in {"dev", "test"}:
+        raise ValueError(f"Unsupported Italian split: {italian_split}")
+
+    if italian_split == "test" and italian_target_count is None:
+        raise ValueError(
+            "Italian test evaluation requires explicit target_count."
+        )
+
+    italian_stem = (
+        "italian_loss"
+        if italian_split == "dev"
+        else "italian_test_loss"
+    )
+
     validation_files(english_data_dir)
-    italian_validation_files(italian_data_dir)
+    italian_validation_files(
+        italian_data_dir, split=italian_split
+    )
 
     english_path = output_dir / "english_loss.json"
 
@@ -130,7 +148,7 @@ def evaluate_losses(
 
     print("Italian loss evaluation in progress...", flush=True)
 
-    with (output_dir / "italian_loss.log").open(
+    with (output_dir / f"{italian_stem}.log").open(
         "w", encoding="utf-8"
     ) as log:
         with redirect_stdout(log), redirect_stderr(log):
@@ -141,17 +159,268 @@ def evaluate_losses(
                     batch_size=batch_size,
                     device_spec=device_spec,
                     dtype_spec=dtype_spec,
+                    target_count=italian_target_count,
+                    split=italian_split,
                 )
             except BaseException:
                 traceback.print_exc()
                 raise
 
-    (output_dir / "italian_loss.json").write_text(
+    (output_dir / f"{italian_stem}.json").write_text(
         json.dumps(italian_report, indent=2) + "\n",
         encoding="utf-8",
     )
 
     return {"en": english_report, "it": italian_report}
+
+def evaluate_italian_test(
+    checkpoint: Path,
+    italian_data_dir: Path,
+    output_dir: Path,
+    target_count: int,
+    batch_size: int = 4,
+    device_spec: str = "auto",
+    dtype_spec: str = "auto",
+) -> dict:
+    """Evaluate an explicitly selected checkpoint on Italian test data."""
+
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive.")
+
+    if (
+        not isinstance(target_count, int)
+        or isinstance(target_count, bool)
+        or target_count < 1
+    ):
+        raise ValueError("target_count must be a positive integer.")
+
+    checkpoint = Path(checkpoint).expanduser().resolve()
+    italian_data_dir = Path(italian_data_dir).expanduser().resolve()
+    output_dir = Path(output_dir).expanduser().resolve()
+
+    if not checkpoint.is_file():
+        raise FileNotFoundError(checkpoint)
+
+    # The test holdout must be validated before loading the model.
+    italian_validation_files(italian_data_dir, split="test")
+
+    metadata_path = italian_data_dir / "metadata.json"
+    if not metadata_path.is_file():
+        raise FileNotFoundError(metadata_path)
+
+
+    #every Italian test evaluation must have a fresh attempt directory
+    #never overwrite previous logs or successful results
+    if output_dir.exists():
+        raise FileExistsError(
+            f"Italian test output directory already exists: {output_dir}"
+        )
+
+    output_dir.mkdir(parents=True, exist_ok=False)
+
+
+    report_path = output_dir / "italian_test_loss.json"
+    log_path = output_dir / "italian_test_loss.log"
+
+    run_metadata = {
+        "run_id": output_dir.name,
+        "evaluation_kind": "italian_test_only",
+        "checkpoint": str(checkpoint),
+        "checkpoint_sha256": sha256_file(checkpoint),
+        "italian_data_dir": str(italian_data_dir),
+        "language": "it",
+        "split": "test",
+        "requested_targets": target_count,
+        "batch_size": batch_size,
+        "loss_device": device_spec,
+        "loss_dtype": dtype_spec,
+    }
+
+    with track_run(output_dir, run_metadata):
+        print(
+            "Italian TEST loss evaluation in progress...",
+            flush=True,
+        )
+
+        with log_path.open("w", encoding="utf-8") as log:
+            with redirect_stdout(log), redirect_stderr(log):
+                try:
+                    report = evaluate_italian_checkpoint(
+                        checkpoint=checkpoint,
+                        data_dir=italian_data_dir,
+                        batch_size=batch_size,
+                        device_spec=device_spec,
+                        dtype_spec=dtype_spec,
+                        target_count=target_count,
+                        split="test",
+                    )
+                except BaseException:
+                    traceback.print_exc()
+                    raise
+        report = {
+            **report,
+            "run_id": output_dir.name,
+            "evaluation_kind": "italian_test_only",
+            "language": "it",
+            "split": "test",
+            "requested_targets": target_count,
+            "italian_data_dir": str(italian_data_dir),
+        }
+
+        required_fields = (
+            "checkpoint_sha256",
+            "tokenizer_sha256",
+            "validation_sha256",
+            "evaluated_targets",
+            "device",
+            "dtype",
+            "attention_backend",
+            "loss_backend",
+        )
+
+        missing = [
+            field for field in required_fields
+            if report.get(field) is None
+        ]
+        if missing:
+            raise ValueError(
+                "Incomplete Italian test result: "
+                + ", ".join(missing)
+            )
+        if report["checkpoint_sha256"] != run_metadata["checkpoint_sha256"]:
+            raise ValueError(
+                "Italian test checkpoint identity mismatch."
+            )
+        if report["evaluated_targets"] != target_count:
+            raise ValueError(
+                "Italian test evaluated-target count mismatch."
+            )
+
+        temporary_path = report_path.with_suffix(".json.tmp")
+        temporary_path.write_text(
+            json.dumps(report, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(report_path)
+
+    return report
+
+
+def validate_scientific_benchmarks(
+    english_report: dict,
+    italian_report: dict,
+    protocol: dict,
+) -> None:
+    """Check that the complete zero-shot benchmark suite was evaluated."""
+
+    expected_tasks = protocol["benchmark_tasks"]
+
+    for language, report in (
+        ("en", english_report),
+        ("it", italian_report),
+    ):
+        if report.get("zero_shot") is not True:
+            raise ValueError(
+                f"Scientific {language.upper()} benchmarks must be zero-shot."
+            )
+
+        if report.get("limit", "missing") is not None:
+            raise ValueError(
+                f"Scientific {language.upper()} benchmarks must be unlimited."
+            )
+
+        results = report.get("results")
+        if not isinstance(results, dict):
+            raise ValueError(
+                f"Missing {language.upper()} benchmark results."
+            )
+
+        for task in expected_tasks[language]:
+            task_name = task["task"]
+            metrics = results.get(task_name)
+
+            if not isinstance(metrics, dict):
+                raise ValueError(
+                    f"Missing {language.upper()} benchmark: {task_name}."
+                )
+
+            for metric_name in task["scoring"]:
+                value = metrics.get(
+                    metric_name,
+                    metrics.get(f"{metric_name},none"),
+                )
+
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)
+                    or not 0 <= value <= 1
+                ):
+                    raise ValueError(
+                        f"Invalid {language.upper()} "
+                        f"{task_name}/{metric_name}: {value}."
+                    )
+
+def validate_scientific_loss_metadata(loss_report: dict) -> None:
+    """Require resolved execution metadata from both CE scorers."""
+
+    required_fields = (
+        "validation_sha256",
+        "device",
+        "dtype",
+        "attention_backend",
+        "loss_backend",
+    )
+
+    for language in ("en", "it"):
+        report = loss_report[language]
+
+        for field in required_fields:
+            value = report.get(field)
+
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Missing scientific {language.upper()} "
+                    f"loss metadata: {field}."
+                )
+
+        if report["device"] == "auto" or report["dtype"] == "auto":
+            raise ValueError(
+                f"Unresolved scientific {language.upper()} "
+                "device or dtype."
+            )
+
+def validate_scientific_coverage(loss_report: dict, protocol: dict) -> None:
+    expected = {
+        "en": (
+            "validation_tokens",
+            protocol["english_frozen_targets"],
+        ),
+        "it": (
+            "evaluated_targets",
+            protocol["it_dev_full_targets"],
+        ),
+    }
+
+    for language, (field, required_targets) in expected.items():
+        report = loss_report[language]
+        actual_targets = report.get(field)
+
+        if (
+            type(actual_targets) is not int
+            or actual_targets != required_targets
+        ):
+            raise ValueError(
+                f"Incomplete scientific {language.upper()} coverage: "
+                f"expected {required_targets} targets, "
+                f"got {actual_targets}."
+            )
+
+    if loss_report["it"].get("split", "dev") != "dev":
+        raise ValueError(
+            "Scientific checkpoint evaluation must use Italian dev."
+        )
+
 
 def evaluate_model(
     checkpoint: Path,
@@ -164,11 +433,47 @@ def evaluate_model(
     loss_batch_size: int = 4,
     loss_device: str = "auto",
     loss_dtype: str = "auto",
+    italian_target_count: int | None = None,
+    scientific: bool = False,
 ) -> dict:
     checkpoint = Path(checkpoint).resolve()
     data_dir = Path(data_dir).resolve()
     output_dir = Path(output_dir).resolve()
     italian_data_dir = Path(italian_data_dir).expanduser().resolve()
+    if type(scientific) is not bool:
+        raise ValueError("scientific must be boolean.")
+    protocol_id = None
+
+    if scientific:
+        protocol = load_protocol()
+        protocol_id = protocol["protocol_id"]
+
+        if limit is not None:
+            raise ValueError(
+                "Scientific benchmark evaluation requires limit=None."
+            )
+
+        if batch_size not in (1, protocol["benchmark_batch_size"]):
+            raise ValueError(
+                "Scientific benchmark batch size must be 8."
+            )
+
+        batch_size = protocol["benchmark_batch_size"]
+
+        if loss_batch_size != protocol["ce_batch_size"]:
+            raise ValueError(
+                "Scientific CE batch size must be 4."
+            )
+
+        required_targets = protocol["it_dev_full_targets"]
+
+        if italian_target_count not in (None, required_targets):
+            raise ValueError(
+                "Scientific Italian dev evaluation requires "
+                f"{required_targets} targets."
+            )
+
+        italian_target_count = required_targets
 
     if batch_size < 1:
         raise ValueError("batch_size deve essere positivo")
@@ -197,7 +502,11 @@ def evaluate_model(
     metadata = {
         "experiment_id": experiment_id,
         "run_id": output_dir.name,
-        "evaluation_kind": "smoke" if limit is not None else "full",
+        "evaluation_kind": (
+            "scientific_full"
+            if scientific
+            else "smoke" if limit is not None else "exploratory"
+        ),
         "checkpoint": str(checkpoint),
         "checkpoint_sha256": sha256_file(checkpoint),
         "tokenizer": str(data_dir / "tokenizer.json"),
@@ -234,6 +543,7 @@ def evaluate_model(
             "dtype": loss_dtype,
             "sequences": SEQUENCES,
             "sequence_length": SEQ_LEN,
+            "italian_requested_targets": italian_target_count,
         },
         "limit_applies_to": "benchmarks",
     }
@@ -277,7 +587,12 @@ def evaluate_model(
             batch_size=loss_batch_size,
             device_spec=loss_device,
             dtype_spec=loss_dtype,
+            italian_target_count=italian_target_count,
         )
+
+        if scientific:
+            validate_scientific_coverage(loss_report, protocol)
+            validate_scientific_loss_metadata(loss_report)
 
         print("Italian evaluation in progress...", flush=True)
 
@@ -295,13 +610,48 @@ def evaluate_model(
                 except BaseException:
                     traceback.print_exc()
                     raise
+        if scientific:
+            validate_scientific_benchmarks(
+                english_report,
+                italian_report,
+                protocol,
+            )
+
+        loss_execution = {}
+        for language in ("en", "it"):
+            scorer = loss_report[language]
+
+            loss_execution[language] = {
+                "data_sha256": scorer.get("validation_sha256"),
+                "evaluated_targets": (
+                    scorer.get("validation_tokens")
+                    if language == "en"
+                    else scorer.get("evaluated_targets")
+                ),
+                "device": scorer.get("device"),
+                "dtype": scorer.get("dtype"),
+                "attention_backend": scorer.get("attention_backend"),
+                "loss_backend": scorer.get("loss_backend"),
+            }
+        loss_execution["en"]["split"] = "frozen"
+        loss_execution["it"]["split"] = "dev"
 
         report = {
             "experiment_id": experiment_id,
-            "evaluation_kind": "smoke" if limit is not None else "full",
+            "run_id": metadata["run_id"],
+            "checkpoint": metadata["checkpoint"],
+            "checkpoint_sha256": metadata["checkpoint_sha256"],
+            "tokenizer_sha256": metadata["tokenizer_sha256"],
+            "evaluation_kind": (
+                "scientific_full"
+                if scientific
+                else "smoke" if limit is not None else "exploratory"
+            ),
             "en": english_report,
             "it": italian_report,
             "loss": loss_report,
+            "loss_execution": loss_execution,
+            "protocol_id": protocol_id,
         }
 
         (output_dir / "evaluation.json").write_text(
@@ -317,7 +667,9 @@ def evaluate_model(
             "Italian",
             format_results(italian_report),
             (
-                f"Validation loss — {SEQUENCES} × {SEQ_LEN} targets per language\n"
+                "Validation loss\n"
+                f"EN targets: {loss_report['en']['validation_tokens']}\n"
+                f"IT targets: {loss_report['it']['evaluated_targets']}\n"
                 f"EN: CE={loss_report['en']['loss']:.6f}, "
                 f"PPL={loss_report['en']['perplexity']:.6f}\n"
                 f"IT: CE={loss_report['it']['loss']:.6f}, "

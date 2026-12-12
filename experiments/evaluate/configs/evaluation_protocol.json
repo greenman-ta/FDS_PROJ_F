@@ -1,0 +1,96 @@
+{
+  "protocol_id": "track-f-evaluation-v2",
+  "study_design": "exploratory",
+  "ce_batch_size": 4,
+  "ce_dtype": "auto",
+
+  "benchmark_batch_size": 8,
+  "benchmark_num_fewshot": 0,
+  "benchmark_limit": null,
+  "benchmark_seeds": {
+    "random_seed": 0,
+    "numpy_random_seed": 1234,
+    "torch_random_seed": 1234,
+    "fewshot_random_seed": 1234
+  },
+
+  "benchmark_tasks": {
+    "en": [
+      {
+        "task": "hellaswag",
+        "dataset": "Rowan/hellaswag",
+        "revision": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+        "split": "validation",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "piqa",
+        "dataset": "baber/piqa",
+        "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1",
+        "split": "validation",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "arc_easy",
+        "dataset": "allenai/ai2_arc",
+        "dataset_name": "ARC-Easy",
+        "revision": "210d026faf9955653af8916fad021475a3f00453",
+        "split": "test",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "arc_challenge",
+        "dataset": "allenai/ai2_arc",
+        "dataset_name": "ARC-Challenge",
+        "revision": "210d026faf9955653af8916fad021475a3f00453",
+        "split": "test",
+        "scoring": ["acc", "acc_norm"]
+      }
+    ],
+    "it": [
+      {
+        "task": "hellaswag_ita",
+        "dataset": "RiTA-nlp/hellaswag_ita",
+        "revision": "dfe58f10e1b4de94ae95fd86b02385027b938ad2",
+        "split": "validation",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "arc_easy_ita",
+        "dataset": "RiTA-nlp/ai2_arc_ita",
+        "dataset_name": "ARC-Easy",
+        "revision": "e1987bacf2849d530138e6719966af7a1e6d6750",
+        "split": "test",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "arc_challenge_ita",
+        "dataset": "RiTA-nlp/ai2_arc_ita",
+        "dataset_name": "ARC-Challenge",
+        "revision": "e1987bacf2849d530138e6719966af7a1e6d6750",
+        "split": "test",
+        "scoring": ["acc", "acc_norm"]
+      },
+      {
+        "task": "itabench_piqa_it-it",
+        "dataset": "sapienzanlp/piqa_italian",
+        "revision": "1dbbd187f34703f017dd99fbe61ab2696913dd3b",
+        "split": "validation",
+        "scoring": ["acc", "acc_norm"]
+      }
+    ]
+  },
+
+  "english_frozen_targets": 262144,
+  "it_dev_targets": "all",
+  "it_dev_full_targets": 2000000,
+  "it_test_targets": 5000000,
+  "monitor_every_tokens": 50000000,
+  "checkpoint_every_tokens": 150000000,
+  "evaluation": {
+    "baseline": true,
+    "run_a": true,
+    "run_b": true,
+    "italian_test_only_at_final_evaluation": true
+  }
+}
