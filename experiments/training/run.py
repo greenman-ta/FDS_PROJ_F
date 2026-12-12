@@ -2,6 +2,9 @@
 
 import random
 import subprocess
+from contextlib import contextmanager
+from time import perf_counter
+from uuid import uuid4
 
 import numpy as np
 
@@ -22,8 +25,13 @@ from experiments.training.checkpointing import (
 )
 from pathlib import Path
 
+from train import autocast_context, choose_device, choose_dtype
 
-def train_update(model, optimizer, batches, *, grad_clip: float) -> tuple[float, int]:
+
+def train_update(
+    model, optimizer, batches, *, grad_clip: float,
+    device=None, dtype=torch.float32, scaler=None,
+) -> tuple[float, int]:
     """Apply one optimizer update and return mean loss and targets processed."""
     target_count = sum(targets.numel() for _, targets in batches)
     if target_count == 0:
@@ -33,19 +41,35 @@ def train_update(model, optimizer, batches, *, grad_clip: float) -> tuple[float,
     optimizer.zero_grad(set_to_none=True)
     total_loss = 0.0
 
+    if device is None:
+        device = next(model.parameters()).device
+
     for inputs, targets in batches:
-        loss = model(inputs, targets)
+        weight = targets.numel() / target_count
+        with autocast_context(device, dtype):
+            loss = model(inputs, targets)
+            weighted_loss = loss * weight
         if not torch.isfinite(loss).item():
             raise ValueError("Training loss is not finite")
 
-        weight = targets.numel() / target_count
-        (loss * weight).backward()
-        total_loss += loss.detach().item() * weight
+        if scaler is None:
+            weighted_loss.backward()
+        else:
+            scaler.scale(weighted_loss).backward()
+        total_loss += weighted_loss.detach().item()
 
+    if scaler is not None:
+        scaler.unscale_(optimizer)
     torch.nn.utils.clip_grad_norm_(
-        model.parameters(), grad_clip, error_if_nonfinite=True
+        model.parameters(), grad_clip,
+        foreach=(device.type == "cuda"), error_if_nonfinite=True,
     )
-    optimizer.step()
+    if scaler is None:
+        optimizer.step()
+    else:
+        scaler.step(optimizer)
+        scaler.update()
+    optimizer.zero_grad(set_to_none=True)
     return total_loss, target_count
 
 def plan_update_targets(
@@ -99,6 +123,9 @@ def run_planned_update(
     planned_targets: dict[str, int],
     *,
     grad_clip: float,
+    device=None,
+    dtype=torch.float32,
+    scaler=None,
 ) -> tuple[float, dict[str, int]]:
     """Read one update's batches, verify their counts, and train."""
     start_positions = {
@@ -118,7 +145,10 @@ def run_planned_update(
     if batch_total != total:
         raise RuntimeError(f"Loaders advanced by {total} but returned {batch_total} targets")
 
-    loss, _ = train_update(model, optimizer, batches, grad_clip=grad_clip)
+    loss, _ = train_update(
+        model, optimizer, batches, grad_clip=grad_clip,
+        device=device, dtype=dtype, scaler=scaler,
+    )
     return loss, {"total": total, **actual}
 
 
@@ -172,6 +202,9 @@ def iter_training_updates(
     initial_counts: dict[str, int],
     completed_steps: int,    warmup_targets: int = 0,
     cooldown_targets: int = 0,
+    device=None,
+    dtype=torch.float32,
+    scaler=None,
 ):
     """Run updates and yield the cumulative counts and due events after each."""
     counts = dict(initial_counts)
@@ -196,8 +229,12 @@ def iter_training_updates(
             group.setdefault("initial_lr", group["lr"])
             group["lr"] = group["initial_lr"] * multiplier
 
+        lr_by_group = {
+            group["kind"]: float(group["lr"]) for group in optimizer.param_groups
+        }
         loss, actual = run_planned_update(
-            model, optimizer, loaders, plan, grad_clip=grad_clip
+            model, optimizer, loaders, plan, grad_clip=grad_clip,
+            device=device, dtype=dtype, scaler=scaler,
         )
         for field in ("total", "it", "en"):
             counts[field] += actual[field]
@@ -205,6 +242,7 @@ def iter_training_updates(
 
         yield {
             "loss": loss,
+            "lr_by_group": lr_by_group,
             "consumed_tokens": dict(counts),
             "completed_optimizer_steps": completed_steps,
             "events": events_due(
@@ -345,29 +383,81 @@ def handle_training_update(
             )
 
 
-def load_training_config(path) -> dict:
-    """Read and validate the token budget and event cadence."""
+def load_training_config(path: Path) -> dict:
+    """Validate configuration values before opening model or data files."""
     config = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError("Training configuration must be a JSON object")
 
-    for field in (
-        "final_budget",
-        "max_update_targets",
-        "recovery_interval",
-        "monitoring_interval",
+    for key in (
+        "experiment_id", "base_checkpoint", "base_checkpoint_sha256",
+        "corpus_dir", "english_data_dir", "evaluation_protocol", "device",
+        "dtype", "attn_backend", "loss_backend", "training_objective",
+    ):
+        value = config.get(key)
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError(f"{key} must be a non-empty string without surrounding whitespace")
+
+    digest = config["base_checkpoint_sha256"]
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise ValueError("base_checkpoint_sha256 must be a lowercase SHA-256 digest")
+
+    for key in (
+        "inherited_training_tokens", "final_budget", "micro_batch_size",
+        "max_update_targets", "recovery_interval", "monitoring_interval",
         "permanent_interval",
     ):
-        value = config.get(field)
+        value = config.get(key)
         if type(value) is not int or value <= 0:
-            raise ValueError(f"{field} must be a positive integer")
+            raise ValueError(f"{key} must be a positive integer")
 
+    for key in ("seed", "warmup_targets", "cooldown_targets"):
+        value = config.get(key)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{key} must be a nonnegative integer")
+    if config["seed"] >= 2**32:
+        raise ValueError("seed must fit NumPy's unsigned 32-bit seed range")
+    if config["warmup_targets"] + config["cooldown_targets"] > config["final_budget"]:
+        raise ValueError("warmup_targets + cooldown_targets exceeds final_budget")
     if type(config.get("include_english")) is not bool:
         raise ValueError("include_english must be true or false")
+
+    device_name, separator, index = config["device"].partition(":")
+    if config["device"] == "cpu":
+        runtime = ("fp32", "sdpa", "chunked")
+    elif device_name == "cuda" and (
+        not separator or (index.isascii() and index.isdecimal())
+    ):
+        runtime = ("bf16", "flash", "liger")
+    else:
+        raise ValueError("device must be cpu, cuda, or cuda:<index>")
+    for key, expected in zip(("dtype", "attn_backend", "loss_backend"), runtime):
+        if config[key] != expected:
+            raise ValueError(f"{device_name} CPT requires {key}={expected!r}")
+    if config["training_objective"] != "full_vocabulary":
+        raise ValueError("The CPT trainer currently supports training_objective='full_vocabulary'")
 
     grad_clip = config.get("grad_clip")
     if type(grad_clip) not in (int, float) or not 0 < grad_clip < float("inf"):
         raise ValueError("grad_clip must be a positive finite number")
+
+    settings = config.get("optimizer")
+    if not isinstance(settings, dict):
+        raise ValueError("optimizer must be a JSON object")
+    for key in ("lr", "muon_lr", "weight_decay", "beta1", "beta2", "muon_momentum"):
+        value = settings.get(key)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"optimizer.{key} must be a finite number")
+    for key in ("lr", "muon_lr"):
+        if settings[key] <= 0:
+            raise ValueError(f"optimizer.{key} must be positive")
+    if settings["weight_decay"] < 0:
+        raise ValueError("optimizer.weight_decay must be nonnegative")
+    for key in ("beta1", "beta2", "muon_momentum"):
+        if not 0 <= settings[key] < 1:
+            raise ValueError(f"optimizer.{key} must be in [0, 1)")
+    if type(settings.get("muon_ns_steps")) is not int or settings["muon_ns_steps"] < 1:
+        raise ValueError("optimizer.muon_ns_steps must be a positive integer")
 
     return config
 
@@ -430,6 +520,52 @@ def learning_rate_multiplier(
         return (final_budget - consumed) / cooldown_targets
     return 1.0
 
+@contextmanager
+def execution_segment(run_dir: Path, run_metadata: dict, device, start_targets: int):
+    """Record wall time for one process's training-loop execution."""
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    started = perf_counter()
+    segment_id = uuid4().hex
+    common = {
+        "run_id": run_metadata["run_id"],
+        "segment_id": segment_id,
+        "scope": "training_loop_including_monitoring_and_checkpointing",
+        "start_targets": start_targets,
+    }
+
+    with (run_dir / "execution.jsonl").open("a", encoding="utf-8") as log:
+        def write_event(event, **fields):
+            log.write(json.dumps({**common, "event": event, **fields}, allow_nan=False) + "\n")
+            log.flush()
+
+        write_event(
+            "segment_start",
+            elapsed_seconds=0.0,
+            runtime=run_metadata.get("runtime", {"device": str(device)}),
+        )
+        status = "interrupted"
+        try:
+            yield segment_id, started
+            status = "completed"
+        finally:
+            try:
+                if device.type == "cuda":
+                    torch.cuda.synchronize(device)
+            except Exception:
+                write_event(
+                    "segment_end", status="cuda_sync_failed",
+                    elapsed_seconds=perf_counter() - started,
+                )
+                if status == "completed":
+                    raise
+            else:
+                write_event(
+                    "segment_end", status=status,
+                    elapsed_seconds=perf_counter() - started,
+                )
+
+
 def execute_training(
     model,
     optimizer,
@@ -442,6 +578,9 @@ def execute_training(
     monitoring_inputs: dict,
     initial_counts: dict[str, int],
     completed_steps: int,
+    device=None,
+    dtype=torch.float32,
+    scaler=None,
 ) -> None:
     """Run training and persist update and validation records."""
     loop_fields = (
@@ -488,8 +627,19 @@ def execute_training(
                 elif record["event"] == "train":
                     logged_train_steps.add(record["completed_optimizer_steps"])
 
-    with log_path.open("a", encoding="utf-8") as log_file:
+    timing_device = device if device is not None else next(model.parameters()).device
+    with (
+        execution_segment(
+            run_dir, run_metadata, timing_device, initial_counts["total"]
+        ) as (segment_id, started),
+        log_path.open("a", encoding="utf-8") as log_file,
+    ):
         def log_event(record: dict) -> None:
+            record = {
+                **record,
+                "segment_id": segment_id,
+                "elapsed_seconds": perf_counter() - started,
+            }
             if (
                 record["event"] == "train"
                 and record["completed_optimizer_steps"] in logged_train_steps
@@ -505,6 +655,9 @@ def execute_training(
             **loop_config,
             initial_counts=initial_counts,
             completed_steps=completed_steps,
+            device=device,
+            dtype=dtype,
+            scaler=scaler,
         )
         for update in updates:
             handle_training_update(
@@ -519,6 +672,7 @@ def execute_training(
                 monitor=monitor,
                 monitoring_inputs=monitoring_inputs,
                 best_dev=best_dev,
+                scaler=scaler,
                 published_validation=published_validations.get(
                     update["consumed_tokens"]["total"]
                 ),
@@ -578,13 +732,79 @@ def launch_resume_run(run_dir: Path, *, monitor=None) -> None:
 
 
 def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
-    device = torch.device(config["device"])
+    if config["device"] == "auto":
+        raise ValueError("Select an explicit CPU or CUDA device for CPT")
+    device = choose_device(config["device"])
+    if device.type == "cuda":
+        if not torch.cuda.is_available():
+            raise ValueError("CPT requests CUDA, but CUDA is unavailable")
+        with torch.cuda.device(device):
+            if not torch.cuda.is_bf16_supported():
+                raise ValueError("CPT requires a CUDA device with BF16 support")
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.cuda.manual_seed_all(config["seed"])
+        required_dtype, attention, loss_backend = "bf16", "flash", "liger"
+    elif device.type == "cpu":
+        required_dtype, attention, loss_backend = "fp32", "sdpa", "chunked"
+    else:
+        raise ValueError("CPT supports explicit CPU or CUDA devices")
+
+    runtime = {
+        "dtype": required_dtype,
+        "attn_backend": attention,
+        "loss_backend": loss_backend,
+    }
+    for key, expected in runtime.items():
+        default = expected if device.type == "cpu" else None
+        if config.get(key, default) != expected:
+            raise ValueError(f"{device.type} CPT requires {key}={expected!r}")
+    dtype = choose_dtype(required_dtype, device)
+    scaler = torch.amp.GradScaler(device.type, enabled=(dtype == torch.float16))
+    runtime.update(
+        device=str(device),
+        master_dtype="fp32",
+        compile=False,
+        cuda_tf32=device.type == "cuda",
+    )
     corpus_dir = Path(config["corpus_dir"])
     english_data_dir = Path(config["english_data_dir"])
     italian_data_dir = corpus_dir / "it" / "tokens"
-    protocol = json.loads(
-        Path(config["evaluation_protocol"]).read_text(encoding="utf-8")
-    )
+    protocol_path = Path(config["evaluation_protocol"])
+    if monitor is None:
+        from experiments.evaluate.monitoring import evaluate_training_losses
+        from experiments.evaluate.protocol import load_protocol
+        from train import load_metadata
+
+        protocol = load_protocol(protocol_path)
+        for training_key, protocol_key in (
+            ("monitoring_interval", "monitor_every_tokens"),
+            ("permanent_interval", "checkpoint_every_tokens"),
+        ):
+            if config[training_key] != protocol[protocol_key]:
+                raise ValueError(f"{training_key} disagrees with protocol {protocol_key}")
+        if protocol["monitor_every_tokens"] != 50_000_000:
+            raise ValueError("Production monitoring must occur every 50M targets")
+        if protocol["checkpoint_every_tokens"] != 150_000_000:
+            raise ValueError("Production permanent checkpoints must occur every 150M targets")
+        if config["recovery_interval"] != 10_000_000:
+            raise ValueError("Production recovery must occur every 10M targets")
+        if protocol["english_frozen_targets"] != 262_144:
+            raise ValueError("Monitoring requires 262,144 frozen English targets")
+
+        dev_targets = int(load_metadata(italian_data_dir)["files"]["val_it.bin"]) - 1
+        requested_dev = protocol["it_dev_targets"]
+        if dev_targets != 2_000_000 or requested_dev not in ("all", dev_targets):
+            raise ValueError("Monitoring requires the full 2,000,000-target Italian dev split")
+        monitor = evaluate_training_losses
+    else:
+        protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+
+    protocol_text = json.dumps(protocol, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    archived_protocol = run_dir / "resolved_protocol.json"
+    if resume and archived_protocol.read_text(encoding="utf-8") != protocol_text:
+        raise ValueError("Evaluation protocol differs from the archived run protocol")
 
     seed = config["seed"]
     random.seed(seed)
@@ -598,13 +818,10 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
     loaders = prepare_training_loaders(
         config, sequence_length=model.cfg.max_seq_len, device=device
     )
-    model.to(device)
+    model.cfg.attn_backend = attention
+    model.cfg.loss_backend = loss_backend
+    model.to(device=device, dtype=torch.float32)
     optimizer = build_training_optimizer(model, config, device)
-
-    if monitor is None:
-        from experiments.evaluate.monitoring import evaluate_training_losses
-
-        monitor = evaluate_training_losses
 
     manifests = {}
     for language in loaders:
@@ -618,7 +835,9 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
             json.dumps(config, indent=2, sort_keys=True, allow_nan=False) + "\n",
             encoding="utf-8",
         )
+        archived_protocol.write_text(protocol_text, encoding="utf-8")
     run_metadata = {
+        "evaluation_protocol_sha256": sha256_file(archived_protocol),
         "experiment_id": config["experiment_id"],
         "run_id": run_dir.name,
         "seed": seed,
@@ -626,6 +845,7 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
         "inherited_training_tokens": config["inherited_training_tokens"],
         "data_manifest_sha256": manifests,
         "config_sha256": sha256_file(config_path),
+        "runtime": runtime,
         "code_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True
         ).strip(),
@@ -641,6 +861,7 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
             loaders=loaders,
             resolved_config=config,
             run_metadata=run_metadata,
+            scaler=scaler,
         )
         if saved_events != recovery_thresholds(counts["total"], config):
             raise ValueError("Recovery checkpoint event thresholds do not match")
@@ -662,6 +883,9 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
         },
         initial_counts=counts,
         completed_steps=steps,
+        device=device,
+        dtype=dtype,
+        scaler=scaler,
     )
 
 def main() -> None:

@@ -70,3 +70,42 @@ python -m experiments.training.run --resume "$RUN_DIR"
 The production configs require team confirmation of optimizer settings, the
 learning-rate schedule, batch geometry, and the training loss objective. Test
 real monitoring after integrating Edo's evaluation branch, before the GPU runs.
+
+## Resolving the A/B templates
+
+Copy `configs/cpt_it100.template.json` and `configs/cpt_it75_en25.template.json`
+from this directory to separate resolved JSON files. Fill each null with the
+verified source or corpus value, the original recipe value, or the team's
+confirmed CPT setting as appropriate. Use the same common recipe in A and B.
+The selected peak LRs are 0.0006 for AdamW and 0.0008 for Muon.
+
+The current training objective is full-vocabulary next-token loss. The original
+50B run initially used sampled softmax with a later full-softmax phase. If the
+team approves the current CPT objective, set `training_objective` to
+`full_vocabulary`.
+
+Warmup and cooldown are measured in CPT targets. The multiplier is evaluated
+at the start of each update, including partial updates. The warmup factor is
+`(consumed + 1) / warmup_targets`, it is 1 in the stable phase, and in cooldown
+it is `(final_budget - consumed) / cooldown_targets`. Training ends at the
+budget, with no optimizer update at the zero-LR endpoint.
+
+For a separate CPU fixture, use `cpu`, `fp32`, `sdpa`, and `chunked` as the
+device, dtype, attention backend, and loss backend. Run `--validate-config` on
+the resolved JSON before launch. The schema check validates settings. Launch
+performs model, hash, and data checks.
+
+## Run artifacts and timing
+
+- `resolved_config.json` records the run settings. `resolved_protocol.json`
+  archives the monitoring protocol used by the trainer.
+- `training.jsonl` records actual cumulative Italian, English and total target
+  counts, loss, optimizer steps and actual AdamW/Muon LRs in `lr_by_group`.
+  Validation rows provide CE/PPL at the recorded token positions. Use actual
+  counts for curves. `train_replay` records repeated computation after recovery.
+- `checkpoints.json` maps permanent checkpoints to their actual CPT positions.
+- `execution.jsonl` records process segments. Join it to `training.jsonl` by
+  `segment_id`. Completed segment durations include monitoring and checkpoint
+  overhead and exclude startup and downtime. An abrupt kill can leave a segment
+  without an end record. Its last logged elapsed sample is a lower bound.
+  These are wall-clock measurements, not GPU kernel timings or rental charges.
