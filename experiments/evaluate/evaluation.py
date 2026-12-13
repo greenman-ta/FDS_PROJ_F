@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import platform
 import torch
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
 from experiments.evaluate.italian_loss import (
     evaluate_italian_checkpoint,
@@ -499,6 +499,13 @@ def evaluate_model(
 
     output_dir.mkdir(parents=True, exist_ok=False)
 
+    packages = {}
+    for name in ("torch", "numpy", "datasets", "tokenizers", "transformers", "lm_eval"):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+
     metadata = {
         "experiment_id": experiment_id,
         "run_id": output_dir.name,
@@ -521,17 +528,7 @@ def evaluate_model(
             "platform": platform.platform(),
             "cuda_available": torch.cuda.is_available(),
             "cuda_runtime": torch.version.cuda,
-            "packages": {
-                package: version(package)
-                for package in (
-                    "torch",
-                    "numpy",
-                    "datasets",
-                    "tokenizers",
-                    "transformers",
-                    "lm_eval",
-                )
-            },
+            "packages": packages,
         },
         "loss_evaluation": {
             "english_data_dir": str(data_dir),

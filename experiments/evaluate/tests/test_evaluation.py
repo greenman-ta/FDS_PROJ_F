@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from experiments.evaluate import evaluation
 
 def test_evaluate_losses_forwards_italian_targets(
@@ -87,10 +89,10 @@ def test_evaluate_losses_forwards_italian_targets(
     )
     assert saved["evaluated_targets"] == 2051
 
+@pytest.mark.parametrize("missing_package", [None, "transformers"])
 def test_evaluate_model_forwards_full_italian_coverage(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, missing_package
 ):
-    from contextlib import nullcontext
     checkpoint = tmp_path / "model.pt"
     checkpoint.write_bytes(b"synthetic-checkpoint")
 
@@ -122,16 +124,12 @@ def test_evaluate_model_forwards_full_italian_coverage(
         "sha256_file",
         lambda path: "checkpoint-hash",
     )
-    monkeypatch.setattr(
-        evaluation,
-        "version",
-        lambda package: "test-version",
-    )
-    monkeypatch.setattr(
-        evaluation,
-        "track_run",
-        lambda output, metadata: nullcontext(),
-    )
+    def fake_version(package):
+        if package == missing_package:
+            raise evaluation.PackageNotFoundError(package)
+        return "test-version"
+
+    monkeypatch.setattr(evaluation, "version", fake_version)
     monkeypatch.setattr(
         evaluation.platform,
         "platform",
@@ -239,6 +237,12 @@ def test_evaluate_model_forwards_full_italian_coverage(
             encoding="utf-8"
         )
     )
+    saved_metadata = json.loads((output_dir / "run.json").read_text(encoding="utf-8"))
+    assert saved_metadata["status"] == "completed"
+    assert saved_metadata["environment"]["packages"] == {
+        name: None if name == missing_package else "test-version"
+        for name in ("torch", "numpy", "datasets", "tokenizers", "transformers", "lm_eval")
+    }
     assert saved_report["loss"]["it"]["evaluated_targets"] == 2_000_000
     execution = saved_report["loss_execution"]
 
