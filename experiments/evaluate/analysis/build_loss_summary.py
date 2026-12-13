@@ -6,6 +6,7 @@ from experiments.evaluate.checkpoint_runner import (
     normalize_loss_report,
 )
 from experiments.evaluate.protocol import load_protocol
+from experiments.evaluate.analysis.checkpoint_metadata import checkpoint_position
 
 def load_scientific_evaluation(source, protocol):
     source = Path(source)
@@ -105,6 +106,7 @@ def load_scientific_evaluation(source, protocol):
                     f"execution metadata: {run_dir}"
                 )
     return {
+        **({"cpt_metadata": evaluation["cpt_metadata"]} if "cpt_metadata" in evaluation else {}),
         "experiment_id": evaluation["experiment_id"],
         "run_id": evaluation["run_id"],
         "evaluation_kind": "scientific_full",
@@ -120,7 +122,7 @@ def load_scientific_evaluation(source, protocol):
     }
 
 
-def build_loss_summary(evaluations, output_path, protocol_path=None):
+def build_loss_summary(evaluations, output_path, protocol_path=None, *, training_dirs=None):
     protocol = (
         load_protocol()
         if protocol_path is None
@@ -135,6 +137,9 @@ def build_loss_summary(evaluations, output_path, protocol_path=None):
 
     baseline = summary["baseline"]
     for name, result in summary.items():
+        if training_dirs is not None:
+            result.update(checkpoint_position(result, training_dirs,
+                                               baseline_hash=baseline["checkpoint_sha256"]))
         for language in ("en", "it"):
             reference = baseline[language]
             current = result[language]
@@ -192,6 +197,8 @@ def main():
     parser.add_argument(
         "--output", type=Path, default=Path("summary.json")
     )
+    parser.add_argument("--training-dirs", type=Path, nargs="+", required=True,
+                        help="Training directories containing checkpoints.json and resolved_config.json")
     args = parser.parse_args()
 
     build_loss_summary(
@@ -201,6 +208,7 @@ def main():
             "run_b": args.run_b,
         },
         args.output,
+        training_dirs=args.training_dirs,
     )
 
 

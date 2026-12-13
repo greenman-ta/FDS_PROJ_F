@@ -1,3 +1,4 @@
+import hashlib
 import json
 import pytest
 from experiments.evaluate.analysis import generate_report
@@ -622,6 +623,8 @@ def test_generate_report_cli_with_training_curves(
         fake_complete_report,
     )
     fields = [
+        "run_role",
+        "segment_id",
         "experiment_id",
         "training_run_id",
         "language",
@@ -649,6 +652,8 @@ def test_generate_report_cli_with_training_curves(
                 ("run_b", 50_000_000, 3.1),
             ):
                 writer.writerow({
+                    "run_role": experiment,
+                    "segment_id": 0,
                     "experiment_id": experiment,
                     "training_run_id": experiment,
                     "language": language,
@@ -660,6 +665,31 @@ def test_generate_report_cli_with_training_curves(
                     "protocol_id": "track-f-evaluation-v2",
                     "data_sha256": f"{language}_synthetic_hash",
                 })
+
+    metadata = {
+        "schema_version": 1,
+        "csv_sha256": hashlib.sha256(curves_csv.read_bytes()).hexdigest(),
+        "trajectories": {
+            experiment: {
+                "experiment_id": experiment,
+                "training_run_id": experiment,
+                "status": "partial",
+                "observed_through": 50_000_000,
+                "training_reached": 50_000_000,
+                "final_budget": 1_500_000_000,
+                "monitoring_interval": 50_000_000,
+                "warmup_targets": 10_000_000,
+                "cooldown_targets": 100_000_000,
+                "missing_monitoring_targets": [],
+                "optimizer": {"lr": 0.0006, "muon_lr": 0.0008},
+            }
+            for experiment in ("run_a", "run_b")
+        },
+    }
+    curves_csv.with_suffix(".metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
     monkeypatch.setattr(
         sys,

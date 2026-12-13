@@ -1,6 +1,9 @@
 
 # Evaluation CLI Integration
 
+**Integrated on `codex/integration`, 12 December 2026.** The instructions below document the original handoff. `--italian-target-count`, `--scientific` and the additional fresh-directory option `--output-dir` are implemented in the existing CLI. See [the workflow runbook](../../docs/TRACK_F_RUNBOOK.md).
+
+
 ## Ownership and scope
 
 The public entry point is `experiments/run_evaluation.py`.
@@ -103,15 +106,14 @@ these checks when `scientific=True` is forwarded.
 
 ## 4. Scientific baseline example
 
-**Only executable after the project coordinator applies the
-shared-CLI changes above. This is not a completed GPU run.**
+**Executable on the integrated branch after preparing the real corpus. This is not a completed GPU run.**
 
 Run from the repository root, with `CPT_IT_TOKENS` pointing to
 the final Italian corpus's `it/tokens` directory:
 
 ```bash
 python -m experiments.run_evaluation \
-  --experiment-id exp00_baseline \
+  --experiment-id exp00_base50b \
   --checkpoint baselines/50b/final_l3_mix.pt \
   --data-dir baselines/validation \
   --italian-data-dir "$CPT_IT_TOKENS" \

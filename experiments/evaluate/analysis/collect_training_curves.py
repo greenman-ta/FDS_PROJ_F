@@ -2,9 +2,12 @@ import argparse
 import csv
 import json
 import math
+import hashlib
 from pathlib import Path
 
 FIELDS = [
+    "run_role",
+    "segment_id",
     "experiment_id",
     "training_run_id",
     "language",
@@ -45,6 +48,7 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
     protocol_id = baseline["protocol_id"]
     baseline_hash = baseline["checkpoint_sha256"]
 
+    trajectories = {}
     rows = []
     for language in ("it", "en"):
         report = baseline[language]
@@ -53,7 +57,9 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
             raise ValueError("Baseline has partial loss coverage.")
 
         rows.append({
-            "experiment_id": "baseline",
+            "run_role": "baseline",
+            "segment_id": 0,
+            "experiment_id": baseline.get("experiment_id", "baseline"),
             "training_run_id": baseline["run_id"],
             "language": language,
             "split": report["split"],
@@ -72,16 +78,35 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
             "source": baseline["source_evaluation"],
         })
 
-    for experiment_id, directory in training_dirs.items():
-        if experiment_id not in {"run_a", "run_b"}:
-            raise ValueError(f"Unknown CPT experiment: {experiment_id}")
+    for run_role, directory in training_dirs.items():
+        if run_role not in {"run_a", "run_b"}:
+            raise ValueError(f"Unknown CPT role: {run_role}")
 
         run_dir = Path(directory)
         config = read_json(run_dir / "resolved_config.json")
         log_path = run_dir / "training.jsonl"
 
-        if config["experiment_id"] != experiment_id:
-            raise ValueError("Training experiment identity mismatch.")
+        experiment_id = config["experiment_id"]
+        if not isinstance(experiment_id, str) or not experiment_id.strip():
+            raise ValueError("Missing experiment identity")
+        if config.get("include_english") is not (run_role == "run_b"):
+            raise ValueError("Training mixture does not match A/B role")
+        interval = config["monitoring_interval"]
+        budget = config["final_budget"]
+        warmup = config["warmup_targets"]
+        cooldown = config["cooldown_targets"]
+        if (not positive_integer(interval) or not positive_integer(budget)
+                or any(type(v) is not int or v < 0 for v in (warmup, cooldown))
+                or warmup + cooldown > budget):
+            raise ValueError("Invalid monitoring/schedule configuration")
+        peaks = {key: config["optimizer"][key] for key in ("lr", "muon_lr")}
+        if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in peaks.values()):
+            raise ValueError("Invalid configured peak learning rates")
+        expected = list(range(interval, budget, interval)) + [budget]
+        observed_thresholds = set()
+        segment_id = 0
+        last_index = -1
+        reached = 0
 
         if config["base_checkpoint_sha256"] != baseline_hash:
             raise ValueError("CPT run uses a different base checkpoint.")
@@ -102,6 +127,11 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
                         f"Run identity mismatch at {log_path}:{line_number}"
                     )
 
+                if event.get("event") == "train":
+                    reached_total = event["consumed_tokens"]["total"]
+                    if type(reached_total) is not int or not 0 <= reached_total <= budget:
+                        raise ValueError("Invalid training progress")
+                    reached = max(reached, reached_total)
                 if event.get("event") != "validation":
                     continue
 
@@ -129,6 +159,18 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
                 if total <= last_position:
                     raise ValueError("Non-increasing validation positions.")
 
+                reached = max(reached, total)
+                # Match a threshold to its observed position; retain actual x values.
+                candidates = [i for i, threshold in enumerate(expected) if threshold <= total]
+                if not candidates:
+                    raise ValueError("Validation precedes the first monitoring threshold")
+                index = candidates[-1]
+                if expected[index] in observed_thresholds:
+                    raise ValueError("Multiple validations for one monitoring threshold")
+                if index > last_index + 1:
+                    segment_id += 1
+                last_index = index
+                observed_thresholds.add(expected[index])
                 seen_positions.add(total)
                 last_position = total
 
@@ -181,6 +223,8 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
                         raise ValueError("Monitoring backend mismatch.")
 
                     rows.append({
+                        "run_role": run_role,
+                        "segment_id": segment_id,
                         "experiment_id": experiment_id,
                         "training_run_id": run_id,
                         "language": language,
@@ -201,6 +245,18 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
                         "source": f"{log_path}:{line_number}",
                     })
 
+        missing = [target for target in expected if target <= reached and target not in observed_thresholds]
+        trajectories[run_role] = {
+            "experiment_id": experiment_id, "training_run_id": run_id,
+            "observed_through": last_position, "training_reached": reached,
+            "final_budget": budget, "monitoring_interval": interval,
+            "warmup_targets": warmup, "cooldown_targets": cooldown,
+            "optimizer": peaks, "missing_monitoring_targets": missing,
+            "status": ("no_monitoring" if not seen_positions else
+                       "missing_monitoring" if missing else
+                       "complete_observations" if last_position == budget else "partial"),
+        }
+
     output_csv = Path(output_csv)
     output_csv.parent.mkdir(parents=True, exist_ok=True)
 
@@ -216,6 +272,13 @@ def collect_training_curves(summary_path, training_dirs, output_csv):
         writer.writerows(rows)
 
     temporary_path.replace(output_csv)
+    metadata = {"schema_version": 1,
+                "csv_sha256": hashlib.sha256(output_csv.read_bytes()).hexdigest(),
+                "trajectories": trajectories}
+    metadata_path = output_csv.with_suffix(".metadata.json")
+    temporary_metadata = metadata_path.with_suffix(".json.tmp")
+    temporary_metadata.write_text(json.dumps(metadata, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary_metadata.replace(metadata_path)
     return rows
 
 def main():

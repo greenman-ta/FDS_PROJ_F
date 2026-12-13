@@ -156,7 +156,7 @@ def test_accepts_complete_scientific_evaluation(tmp_path):
         tmp_path / "metrics.csv",
     )
 
-    assert len(rows) == 16
+    assert len(rows) == sum(len(task["scoring"]) for tasks in protocol["benchmark_tasks"].values() for task in tasks)
     assert {row["language"] for row in rows} == {"en", "it"}
 
 

@@ -23,6 +23,11 @@ def plot_benchmarks(csv_path, output_dir):
         metric = row["metric"]
         task = row["task"]
         experiment = row["experiment_id"]
+        position = row.get("cpt_tokens_total")
+        if position not in (None, ""):
+            experiment = f"{experiment} @ {int(position) / 1_000_000:g}M"
+        elif row.get("checkpoint_sha256"):
+            experiment = f"{experiment} [{row['checkpoint_sha256'][:8]}]"
 
         if language not in {"en", "it"}:
             raise ValueError(f"Unknown language: {language}")

@@ -87,7 +87,8 @@ class PublicationRecoveryTest(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), contents)
             log = (run_dir / "training.jsonl").read_text(encoding="utf-8")
             self.assertEqual(
-                [json.loads(line)["event"] for line in log.splitlines()],
+                [json.loads(line)["event"] for line in log.splitlines()
+                 if json.loads(line)["event"] != "checkpoint"],
                 ["train", "validation", "train_replay"],
             )
             latest = torch.load(

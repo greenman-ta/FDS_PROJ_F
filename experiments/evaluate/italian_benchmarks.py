@@ -13,6 +13,7 @@ from lm_eval.tasks._yaml_loader import load_yaml, _import_fun_from_str
 TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 
 DATASET_REVISIONS = {
+    "evalitahf/faq": "c78458ff3e660c06db8175550183cbe3febc39ae",
     "RiTA-nlp/hellaswag_ita":
         "dfe58f10e1b4de94ae95fd86b02385027b938ad2",
     "RiTA-nlp/ai2_arc_ita":
@@ -54,6 +55,14 @@ def load_task_configs() -> list[dict]:
 
         configs.append(config)
 
+    # Reuse the six unchanged YAML prompts and helpers from the pinned harness.
+    import lm_eval
+    faq_dir = Path(lm_eval.__file__).parent / "tasks/evalita_llm"
+    for number in range(1, 7):
+        config = load_yaml(faq_dir / f"_evalita-mp_faq_p{number}.yaml", resolve_func=True)
+        config["dataset_kwargs"] = {**(config.get("dataset_kwargs") or {}),
+                                    "revision": DATASET_REVISIONS["evalitahf/faq"]}
+        configs.append(config)
     return configs
 
 def evaluate_italian(

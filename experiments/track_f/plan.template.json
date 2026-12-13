@@ -1,0 +1,23 @@
+{
+  "seed": 1337,
+  "hypothesis": "At equal CPT budget, English replay may trade Italian adaptation for English retention; describe both effects without a success threshold.",
+  "native_task": "evalita_faq",
+  "experiment_ids": {
+    "baseline": "exp00_base50b",
+    "run_a": "exp01_a_it100_s1337",
+    "run_b": "exp02_b_it75_en25_s1337",
+    "pilot": "pilot_it100_s1337"
+  },
+  "warmup_targets": 5000000,
+  "cooldown_targets": 450000000,
+  "training_objective": "full_vocabulary",
+  "pilot_targets": 20000000,
+  "pilot_approved": false,
+  "benchmark_milestones": null,
+  "minimum_free_disk_gib": 100,
+  "demo_prompts": [
+    "La mattina, prima di uscire di casa, Maria",
+    "L'acqua passa dallo stato liquido a quello gassoso quando",
+    "Il treno era in ritardo. Alla stazione, i passeggeri"
+  ]
+}

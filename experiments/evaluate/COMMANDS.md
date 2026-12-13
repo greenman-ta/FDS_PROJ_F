@@ -1,4 +1,7 @@
 # Track F — Evaluation & Analysis Commands
+
+Integration status (12 December 2026): the existing CLI now accepts `--scientific`, `--italian-target-count` and a fresh `--output-dir`. For the complete sequential workflow, automatic ledger, FAQ summaries and report/package generation, use [TRACK_F_RUNBOOK.md](../../docs/TRACK_F_RUNBOOK.md). Historical test counts below refer to the earlier collaborator handoff.
+
 ## 1. Environment
 All commands are intended to run from the repository root (`FDS_PROJ_F`).
 
@@ -29,12 +32,11 @@ Currently supported arguments include:
 - `--batch-size`, `--limit`, `--full`
 - `--loss-batch-size`, `--loss-device`, `--loss-dtype`
 
-The current public CLI does **not** expose explicit Italian test selection or configurable Italian loss coverage.
-See `CLI_INTEGRATION.md` for the required integration changes.
+The public CLI now exposes configurable Italian dev coverage and scientific validation. Final Italian test evaluation uses the existing `evaluate_italian_test` API, called only at the end by the workflow. The changes specified by `CLI_INTEGRATION.md` are integrated on `codex/integration`.
 Do not modify `experiments/run_evaluation.py` within the evaluation collaborator's scope.
 
 ## 4. Scientific evaluation — NOT EXECUTED
-After the required CLI integration, Daniele should run the baseline and selected A/B checkpoints using the frozen scientific protocol.
+With the CLI integration applied, Daniele can run the baseline and selected A/B checkpoints using the frozen scientific protocol.
 Required scientific settings:
 - Zero-shot benchmark evaluation.
 - Full examples for every configured benchmark.
@@ -118,7 +120,7 @@ Generate the CE/PPL comparison report from a saved loss summary:
 
 ```bash
 python -m experiments.evaluate.analysis.generate_report \
-  --summary OUTPUT_DIR/loss_summary.json \
+  --summary OUTPUT_DIR/summary.json \
   --output OUTPUT_DIR/loss_report
 ```
 The summary must be produced by the compatible CE/PPL
@@ -133,7 +135,7 @@ statistics are available, generate the combined report:
 
 ```bash
 python -m experiments.evaluate.analysis.generate_report \
-  --summary OUTPUT_DIR/loss_summary.json \
+  --summary OUTPUT_DIR/summary.json \
   --benchmark-csv OUTPUT_DIR/benchmark_metrics.csv \
   --tokenizer-json OUTPUT_DIR/tokenizer/tokenizer_stats.json \
   --output OUTPUT_DIR/final_report
@@ -168,7 +170,7 @@ protocol = load_protocol()
 print("Protocol loaded and validated.")
 print("Protocol ID:", protocol.get("protocol_id"))
 print("Italian dev targets:", protocol["it_dev_targets"])
-print("English reference targets:", protocol["en_validation_targets"])
+print("English reference targets:", protocol["english_frozen_targets"])
 PY
 ```
 
@@ -221,7 +223,7 @@ statistics using the commands documented above.
 Then run:
 ```bash
 python -m experiments.evaluate.analysis.generate_report \
-  --summary OUTPUT_DIR/loss_summary.json \
+  --summary OUTPUT_DIR/summary.json \
   --benchmark-csv OUTPUT_DIR/benchmark_metrics.csv \
   --tokenizer-json OUTPUT_DIR/tokenizer/tokenizer_stats.json \
   --tokenizer-provenance-json OUTPUT_DIR/tokenizer/tokenizer_provenance.json \
@@ -330,6 +332,7 @@ python -m experiments.evaluate.analysis.build_loss_summary \
   --baseline /path/to/baseline/evaluation_attempt \
   --run-a /path/to/run_a/evaluation_attempt \
   --run-b /path/to/run_b/evaluation_attempt \
+  --training-dirs /path/to/training/run_a /path/to/training/run_b \
   --output /path/to/reports/summary.json
 ```
 Each input directory must contain:
@@ -399,3 +402,57 @@ The complete report still requires `--summary`, `--output`,
 The four curves are added to `REPORT.md`, alongside the existing endpoint loss comparisons and benchmark figures.
 
 Monitoring results are development measurements, not reserved Italian test measurements.
+
+
+## Registry-backed checkpoint analysis and learning-curve coverage
+
+The summary CLI now requires `--training-dirs`: each directory must contain
+`checkpoints.json` and `resolved_config.json`. All non-baseline evaluations must
+match exactly one registry entry by checkpoint SHA256. The registry records actual
+`cpt_metadata.consumed_tokens`; the legacy EN `training_tokens` is not used as a CPT
+coordinate. Nominal requested milestones remain separate from actual counts.
+Evaluation IDs and training IDs remain separate. The original baseline is at zero.
+No model loading or scoring is performed by these analysis commands.
+
+For benchmark aggregation, including multiple evaluated milestones:
+
+```bash
+python -m experiments.evaluate.analysis.collect_benchmarks \
+  --evaluations /path/to/baseline/evaluation.json /path/to/milestone_a/evaluation.json /path/to/milestone_b/evaluation.json \
+  --baseline-evaluation /path/to/baseline/evaluation.json \
+  --training-dirs /path/to/training/run_a /path/to/training/run_b \
+  --output /path/to/reports/benchmark_metrics.csv
+```
+
+Use these registry arguments for scientific milestone reporting. Legacy API calls
+without registry directories remain readable, but have no resolved CPT coordinates;
+benchmark CSV rows explicitly mark `position_source=unresolved`.
+The Python `build_loss_summary` API accepts an arbitrary mapping of milestone labels
+to completed evaluation directories, plus `training_dirs=[...]`, for more than A/B.
+
+The curve collector keeps `run_role` (`baseline`, `run_a`, `run_b`) separate from the
+real `experiment_id` in `resolved_config.json`. `--run-a` must refer to the IT-only
+configuration (`include_english=false`), `--run-b` to replay (`true`). Directory names
+identify training attempts; experiment IDs need not equal these aliases.
+
+The collector writes `training_curves.csv` **and** `training_curves.metadata.json`.
+Keep both together: the metadata contains the CSV hash, configured warmup/cooldown,
+peak AdamW/Muon LR, observed coverage, logged progress and missing due monitors.
+The plotter/report automatically load this sidecar and reject mismatched pairs.
+Old CSVs must be regenerated with the updated collector.
+
+An empty monitoring log is explicitly marked `no_monitoring`; a trajectory that has
+not reached its final observation is `partial`. Missing due thresholds are listed,
+and curves are split into segments rather than drawing a line across a missing
+monitor. Future thresholds are not treated as missing. Actual logged CPT counts
+remain the x coordinates, including when a requested threshold is overshot.
+`complete_observations` describes monitoring coverage, not successful job completion.
+Replay updates do not add scientific observations. Warmup-end and cooldown-start
+markers come from each resolved configuration, and the report lists configured LR
+peaks (not a claim that LR was constant or that these were measured per-update LRs).
+
+## Native FAQ and automatic evidence
+
+The protocol `track-f-evaluation-v3-faq` preserves the four translated IT tasks and adds all six unchanged Evalita-LLM FAQ prompts from the pinned harness. FAQ uses `test_1`, the pinned HF revision recorded in the protocol, and accuracy only. At each selected checkpoint, `tables/faq_by_checkpoint.csv` and the complete report contain six individual accuracies, an equal-weight six-prompt mean, a text-answer mean (1/2/5/6) and a letter mean (3/4). Do not average the two group means with equal weights.
+
+Use `bash experiments/run_track_f.sh report --plan runs/track_f/plan.json` to regenerate the complete bundle from saved artifacts, including training loss, replay, hardware/cost evidence, corpus screening, reserved test, FAQ and the fixed-prompt demo. This does not execute evaluation. `generate_report.py` remains the reusable lower-level report builder.

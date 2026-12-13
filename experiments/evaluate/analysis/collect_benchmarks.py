@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 from experiments.evaluate.protocol import load_protocol
+from experiments.evaluate.analysis.checkpoint_metadata import POSITION_FIELDS, checkpoint_position
 
 def extract_n_examples(language_report, task_name):
     raw_results = language_report.get("raw_results", {})
@@ -30,7 +31,12 @@ def extract_n_examples(language_report, task_name):
     return None
 
 
-def collect_benchmarks(evaluations, output_csv):
+def collect_benchmarks(evaluations, output_csv, *, training_dirs=None, baseline_evaluation=None):
+    baseline_hash = None
+    if baseline_evaluation is not None:
+        baseline_hash = json.loads(Path(baseline_evaluation).read_text(encoding="utf-8"))["checkpoint_sha256"]
+    if training_dirs is not None and baseline_hash is None:
+        raise ValueError("Registry collection requires an explicit baseline evaluation")
     rows = []
     protocol = load_protocol()
     for evaluation_path in evaluations:
@@ -39,6 +45,8 @@ def collect_benchmarks(evaluations, output_csv):
         with evaluation_path.open(encoding="utf-8") as file:
             report = json.load(file)
 
+        position = (checkpoint_position(report, training_dirs, baseline_hash=baseline_hash)
+                    if training_dirs is not None else {"position_source": "unresolved"})
         experiment_id = report["experiment_id"]
         evaluation_kind = report["evaluation_kind"]
 
@@ -92,6 +100,7 @@ def collect_benchmarks(evaluations, output_csv):
                         f"benchmarks: missing {sorted(missing_tasks)}"
                     )
 
+                scoring = {item["task"]: item["scoring"] for item in protocol["benchmark_tasks"][language]}
                 for task_name in expected_tasks:
                     task_metrics = results[task_name]
 
@@ -100,7 +109,7 @@ def collect_benchmarks(evaluations, output_csv):
                             f"Invalid scientific benchmark: {task_name}"
                         )
 
-                    for metric_name in ("acc", "acc_norm"):
+                    for metric_name in scoring[task_name]:
                         if (
                             metric_name not in task_metrics
                             and f"{metric_name},none" not in task_metrics
@@ -117,7 +126,8 @@ def collect_benchmarks(evaluations, output_csv):
 
             for task, metrics in results.items():
                 task_split = split_by_task.get(task, "unknown")
-                for metric in ("acc", "acc_norm"):
+                task_metrics = next((item["scoring"] for item in protocol["benchmark_tasks"][language] if item["task"] == task), ["acc", "acc_norm"])
+                for metric in task_metrics:
                     value = metrics.get(
                         f"{metric},none",
                         metrics.get(metric),
@@ -157,6 +167,7 @@ def collect_benchmarks(evaluations, output_csv):
                         )
 
                     rows.append({
+                        **position,
                         "experiment_id": experiment_id,
                         "evaluation_kind": evaluation_kind,
                         "language": language,
@@ -181,7 +192,7 @@ def collect_benchmarks(evaluations, output_csv):
     output_csv = Path(output_csv)
     output_csv.parent.mkdir(parents=True, exist_ok=True)
 
-    fields = [
+    fields = POSITION_FIELDS + [
         "experiment_id",
         "run_id",
         "protocol_id",
@@ -221,9 +232,15 @@ def main():
         type=Path,
         required=True,
     )
+    parser.add_argument("--training-dirs", type=Path, nargs="+")
+    parser.add_argument("--baseline-evaluation", type=Path)
     args = parser.parse_args()
+    if (args.training_dirs is None) != (args.baseline_evaluation is None):
+        parser.error("Use --training-dirs and --baseline-evaluation together")
 
-    rows = collect_benchmarks(args.evaluations, args.output)
+    rows = collect_benchmarks(args.evaluations, args.output,
+                              training_dirs=args.training_dirs,
+                              baseline_evaluation=args.baseline_evaluation)
     print(f"Collected {len(rows)} benchmark metrics")
     print(f"CSV: {args.output}")
 

@@ -105,34 +105,15 @@ def format_benchmark_results(csv_path):
 
                 formatted_n_examples = str(parsed_n)
             lines.append(
-                f"| {row['experiment_id']} "
+                f"| {row['experiment_id']}"
+                f"{' @ ' + str(row['cpt_tokens_total']) + ' CPT targets' if row.get('cpt_tokens_total') not in (None, '') else ''} "
                 f"| {row['task']} "
                 f"| {row['metric']} "
                 f"| {float(row['value']):.4f} "
                 f"| {formatted_stderr} "
                 f"| {formatted_n_examples} |"
             )
-            n_examples = row.get("n_examples", "")
 
-            if n_examples in ("", None):
-                formatted_n_examples = "N/A"
-            else:
-                try:
-                    parsed_n = int(n_examples)
-                except (TypeError, ValueError):
-                    raise ValueError(
-                        "Invalid benchmark n_examples."
-                    ) from None
-
-                if (
-                    parsed_n < 0
-                    or str(parsed_n) != str(n_examples)
-                ):
-                    raise ValueError(
-                        "Invalid benchmark n_examples."
-                    )
-
-                formatted_n_examples = str(parsed_n)
 
         lines.append("")
 
@@ -665,12 +646,6 @@ def main():
         parser.error(
             "--status-csv requires --benchmark-csv and --tokenizer-json."
         )
-        parser.add_argument(
-            "--training-curves-csv",
-            type=Path,
-            default=None,
-            help="Offline CPT monitoring curves CSV.",
-        )
     if args.training_curves_csv is not None and (
         args.benchmark_csv is None
         or args.tokenizer_json is None
@@ -703,6 +678,7 @@ def main():
         )
 
         if args.training_curves_csv is not None:
+            from experiments.evaluate.analysis.plot_training_curves import format_curve_coverage
             curve_dir = args.output / "training_curves"
             curve_plots = plot_training_curves(
                 args.training_curves_csv,
@@ -720,6 +696,7 @@ def main():
                 "interpolated.",
                 "",
             ]
+            curve_section.extend(format_curve_coverage(args.training_curves_csv))
             for language, split in (
                 ("it", "Italian dev"),
                 ("en", "English frozen"),

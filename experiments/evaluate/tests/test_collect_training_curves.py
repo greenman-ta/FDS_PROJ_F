@@ -60,6 +60,10 @@ def test_collect_training_curves_from_validation_events(tmp_path):
             "experiment_id": experiment_id,
             "base_checkpoint_sha256": base_hash,
             "final_budget": 1_500_000_000,
+            "monitoring_interval": 50_000_000,
+            "warmup_targets": 10_000_000,
+            "cooldown_targets": 100_000_000,
+            "optimizer": {"lr": 0.0006, "muon_lr": 0.0008},
             "include_english": include_english,
         }
 

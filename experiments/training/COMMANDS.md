@@ -1,3 +1,7 @@
+# Integrated workflow
+
+For automatic config resolution, the confirmed 20M pilot and sequential A/B execution, use [TRACK_F_RUNBOOK.md](../../docs/TRACK_F_RUNBOOK.md). The commands below remain the lower-level trainer interface. Templates retain explicit unresolved fields; the workflow fills them from the original recipe, verified checkpoint and confirmed plan before calling the same validator.
+
 # MiniPLE continued pretraining commands
 
 Run these commands from the repository root using the project's Python environment.

@@ -146,6 +146,7 @@ def validate_protocol(protocol: dict) -> dict:
             "arc_easy_ita",
             "arc_challenge_ita",
             "itabench_piqa_it-it",
+            *(f"evalita-mp_faq_prompt-{i}" for i in range(1, 7)),
         },
     }
 
@@ -154,10 +155,10 @@ def validate_protocol(protocol: dict) -> dict:
 
         if (
             not isinstance(language_tasks, list)
-            or len(language_tasks) != 4
+            or len(language_tasks) != len(names)
         ):
             raise ValueError(
-                f"benchmark_tasks.{language} must contain four tasks."
+                f"benchmark_tasks.{language} must contain the complete declared suite."
             )
 
         actual_names = set()
@@ -185,10 +186,11 @@ def validate_protocol(protocol: dict) -> dict:
             ):
                 raise ValueError("Invalid benchmark dataset revision.")
 
-            if task["split"] not in {"validation", "test"}:
+            is_faq = task["task"].startswith("evalita-mp_faq_prompt-")
+            if task["split"] not in ({"test_1"} if is_faq else {"validation", "test"}):
                 raise ValueError("Invalid benchmark split.")
 
-            if task["scoring"] != ["acc", "acc_norm"]:
+            if task["scoring"] != (["acc"] if is_faq else ["acc", "acc_norm"]):
                 raise ValueError("Invalid benchmark scoring.")
 
             actual_names.add(task["task"])

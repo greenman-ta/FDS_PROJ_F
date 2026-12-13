@@ -4,6 +4,8 @@ import random
 import subprocess
 from contextlib import contextmanager
 from time import perf_counter
+from datetime import datetime, timezone
+from experiments.training.runtime import environment_record, memory_peaks
 from uuid import uuid4
 
 import numpy as np
@@ -267,18 +269,26 @@ def collect_monitoring_event(
     """Evaluate the current model and attach the training position."""
     import math
 
+    timing_device = next(model.parameters()).device
+    if timing_device.type == "cuda":
+        torch.cuda.synchronize(timing_device)
+    monitoring_started = perf_counter()
     results = monitor(
         model,
         english_data_dir=english_data_dir,
         italian_data_dir=italian_data_dir,
         protocol=protocol,
     )
+    if timing_device.type == "cuda":
+        torch.cuda.synchronize(timing_device)
+    monitor_seconds = perf_counter() - monitoring_started
     for language in ("it", "en"):
         if not math.isfinite(results[language]["loss"]):
             raise ValueError(f"{language} monitoring loss is not finite")
 
     return {
         "event": "validation",
+        "monitor_seconds": monitor_seconds,
         "consumed_tokens": dict(update["consumed_tokens"]),
         "completed_optimizer_steps": update["completed_optimizer_steps"],
         "it": results["it"],
@@ -352,6 +362,7 @@ def handle_training_update(
             log_event({**validation, "run_id": run_id})
 
     if events["permanent"] or events["recovery"]:
+        checkpoint_started = perf_counter()
         payload = build_checkpoint_payload(
             model,
             update,
@@ -381,6 +392,11 @@ def handle_training_update(
                 event_state=next_events,
                 scaler=scaler,
             )
+        log_event({"event": "checkpoint", "run_id": run_id,
+                   "consumed_tokens": dict(update["consumed_tokens"]),
+                   "completed_optimizer_steps": update["completed_optimizer_steps"],
+                   "permanent": events["permanent"], "recovery": events["recovery"],
+                   "checkpoint_seconds": perf_counter() - checkpoint_started})
 
 
 def load_training_config(path: Path) -> dict:
@@ -525,6 +541,9 @@ def execution_segment(run_dir: Path, run_metadata: dict, device, start_targets: 
     """Record wall time for one process's training-loop execution."""
     if device.type == "cuda":
         torch.cuda.synchronize(device)
+    setup_peaks = memory_peaks(device)
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
     started = perf_counter()
     segment_id = uuid4().hex
     common = {
@@ -536,13 +555,17 @@ def execution_segment(run_dir: Path, run_metadata: dict, device, start_targets: 
 
     with (run_dir / "execution.jsonl").open("a", encoding="utf-8") as log:
         def write_event(event, **fields):
-            log.write(json.dumps({**common, "event": event, **fields}, allow_nan=False) + "\n")
+            log.write(json.dumps({**common, "event": event, "utc": datetime.now(timezone.utc).isoformat(), **fields}, allow_nan=False) + "\n")
             log.flush()
 
         write_event(
             "segment_start",
             elapsed_seconds=0.0,
             runtime=run_metadata.get("runtime", {"device": str(device)}),
+            code_revision=run_metadata.get("code_revision"),
+            environment=environment_record(device, run_dir),
+            setup_peaks=setup_peaks,
+            **memory_peaks(device),
         )
         status = "interrupted"
         try:
@@ -556,6 +579,7 @@ def execution_segment(run_dir: Path, run_metadata: dict, device, start_targets: 
                 write_event(
                     "segment_end", status="cuda_sync_failed",
                     elapsed_seconds=perf_counter() - started,
+                    **memory_peaks(device),
                 )
                 if status == "completed":
                     raise
@@ -563,6 +587,7 @@ def execution_segment(run_dir: Path, run_metadata: dict, device, start_targets: 
                 write_event(
                     "segment_end", status=status,
                     elapsed_seconds=perf_counter() - started,
+                    **memory_peaks(device),
                 )
 
 
@@ -635,6 +660,8 @@ def execute_training(
         log_path.open("a", encoding="utf-8") as log_file,
     ):
         def log_event(record: dict) -> None:
+            if record.get("event") == "validation":
+                record = {**record, **memory_peaks(timing_device)}
             record = {
                 **record,
                 "segment_id": segment_id,

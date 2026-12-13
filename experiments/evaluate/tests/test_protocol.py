@@ -13,7 +13,7 @@ def test_load_default_protocol():
     """The project protocol must load successfully."""
     protocol = load_protocol()
 
-    assert protocol["protocol_id"] == "track-f-evaluation-v2"
+    assert protocol["protocol_id"] == "track-f-evaluation-v3-faq"
     assert protocol["english_frozen_targets"] == 262144
     assert protocol["it_dev_targets"] == "all"
     assert protocol["ce_batch_size"] == 4
