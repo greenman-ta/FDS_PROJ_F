@@ -1,7 +1,7 @@
 
 # Evaluation CLI Integration
 
-**Integrated on `codex/integration`, 12 December 2026.** The instructions below document the original handoff. `--italian-target-count`, `--scientific` and the additional fresh-directory option `--output-dir` are implemented in the existing CLI. See [the workflow runbook](../../docs/TRACK_F_RUNBOOK.md).
+**Integrated on `integration`, 12 December 2026.** The instructions below document the original handoff. `--italian-target-count`, `--scientific` and the additional fresh-directory option `--output-dir` are implemented in the existing CLI. See [the workflow runbook](../../docs/TRACK_F_RUNBOOK.md).
 
 
 ## Ownership and scope

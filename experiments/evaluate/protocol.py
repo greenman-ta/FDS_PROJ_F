@@ -46,9 +46,9 @@ def validate_protocol(protocol: dict) -> dict:
     ):
         raise ValueError("protocol_id must be a non-empty string.")
 
-    if protocol["study_design"] != "exploratory":
+    if protocol["study_design"] != "preliminary_controlled_comparison":
         raise ValueError(
-            "study_design must be 'exploratory'."
+            "study_design must be 'preliminary_controlled_comparison'."
         )
 
     for key in (

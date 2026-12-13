@@ -1,6 +1,6 @@
 # Track F: one sequential Vast workflow
 
-This delivers code, not completed GPU results. Daniele launches it only after arranging an authorized single-GPU allocation. Work on `codex/integration`; preserve the source revision or the automatic source snapshot. Run inside tmux/nohup from the repository root. Read [the proposal](TRACK_F_PROPOSAL.md) first.
+This delivers code, not completed GPU results. Daniele launches it only after arranging an authorized single-GPU allocation. Work on `integration`; preserve the source revision or the automatic source snapshot. Run inside tmux/nohup from the repository root. Read [the proposal](TRACK_F_PROPOSAL.md) first.
 
 ## Commands
 
@@ -80,4 +80,10 @@ python scripts/check_starter.py
 python scripts/verify_artifacts.py --checkpoints none
 ```
 
-CPU integration uses a small real model and optimizer with synthetic monitor/benchmark outputs; it verifies plumbing, not scientific scores or CUDA performance. The real pilot must verify the 3090 environment, memory, full-vocabulary loss kernels, real corpus/task access, baseline scoring and resume behavior. Corpus preparation, baseline, pilot, A/B and final evaluations have not been run by implementing this workflow. The final interpretation, at least one meaningful failure, next experiment, instructor agreement on exploratory framing and any genuinely unlogged submission fields remain human work.
+CPU integration uses a small real model and optimizer with synthetic monitor/benchmark outputs; it verifies plumbing, not scientific scores or CUDA performance. The real pilot must verify the 3090 environment, memory, full-vocabulary loss kernels, real corpus/task access, baseline scoring and resume behavior. Corpus preparation, baseline, pilot, A/B and final evaluations have not been run by implementing this workflow. The final interpretation, at least one meaningful failure, next experiment, any genuinely unlogged submission fields remain human work.
+
+## Primary criterion fixed before results
+
+The full-vocabulary IT reserved-test CE is primary; frozen EN L2 CE measures retention. A succeeds iff its final IT-test CE is strictly lower than the original. Replay is useful iff B's EN CE increase from the original is strictly lower than A's and B's IT-test CE is strictly lower than the original. Equality fails. The report computes these comparisons without rounding and labels them preliminary (seed 1337). FAQ and all other benchmarks remain secondary; no extra significance or numerical margin is claimed.
+
+EN frozen L2 is a public development set. The IT test is document-disjoint and reserved by the group, evaluated only at the end; the instructor has not supplied a hidden test. Label conclusions development-set results. The report separates run-attributed GPU-hours, recorded process wall time and gaps between training segments, and retains missing timings as unknown.

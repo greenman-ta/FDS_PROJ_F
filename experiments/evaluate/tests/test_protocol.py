@@ -111,7 +111,7 @@ def test_rejects_missing_benchmark_task(language):
     with pytest.raises(ValueError, match="benchmark_tasks"):
         validate_protocol(protocol)
 
-def test_rejects_non_exploratory_study_design():
+def test_rejects_incompatible_study_design():
     from experiments.evaluate.protocol import (
         load_protocol,
         validate_protocol,

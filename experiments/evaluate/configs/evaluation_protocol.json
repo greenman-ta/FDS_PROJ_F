@@ -1,6 +1,6 @@
 {
   "protocol_id": "track-f-evaluation-v3-faq",
-  "study_design": "exploratory",
+  "study_design": "preliminary_controlled_comparison",
   "ce_batch_size": 4,
   "ce_dtype": "auto",
   "benchmark_batch_size": 8,

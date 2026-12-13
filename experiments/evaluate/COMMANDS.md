@@ -32,7 +32,7 @@ Currently supported arguments include:
 - `--batch-size`, `--limit`, `--full`
 - `--loss-batch-size`, `--loss-device`, `--loss-dtype`
 
-The public CLI now exposes configurable Italian dev coverage and scientific validation. Final Italian test evaluation uses the existing `evaluate_italian_test` API, called only at the end by the workflow. The changes specified by `CLI_INTEGRATION.md` are integrated on `codex/integration`.
+The public CLI now exposes configurable Italian dev coverage and scientific validation. Final Italian test evaluation uses the existing `evaluate_italian_test` API, called only at the end by the workflow. The changes specified by `CLI_INTEGRATION.md` are integrated on `integration`.
 Do not modify `experiments/run_evaluation.py` within the evaluation collaborator's scope.
 
 ## 4. Scientific evaluation — NOT EXECUTED

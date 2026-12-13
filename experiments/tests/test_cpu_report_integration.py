@@ -113,6 +113,18 @@ def test_tiny_training_resume_to_report(tmp_path):
     result=build_bundle(repo,work,{'benchmark_milestones':[32,64],'hypothesis':'synthetic integration fixture'})
     text=(result/'REPORT.md').read_text()
     assert 'Text answers' in text and 'Letters' in text
+    assert '## Primary criterion' in text
+    assert 'A succeeds: **no**' in text and 'Replay is useful: **no**' in text
+    assert 'Candidate (A)' in text and 'Ablation (B)' in text
+    assert 'development-set results' in text
+    assert 'Study design: exploratory.' not in text
+    draft=json.loads((result/'result.draft.json').read_text())
+    assert draft['evaluation']['primary_criterion']['a_succeeds'] is False
+    assert draft['parameters']['parameter_free_buffer_bytes']==10_485_760
+    assert draft['environment']['package_versions_file']=='tables/environment.json'
+    assert draft['environment']['compile_and_thread_settings']['run_a'][0]['compile'] is False
+    assert draft['timing']['segments_and_interruptions']['run_b']['downtime_seconds']>=0
+    assert draft['correctness_checks']
     assert (result/'tables/faq_by_checkpoint.csv').exists()
     assert (result/'plots/training_objectives.png').exists()
     assert json.loads((result/'result.draft.json').read_text())['data']['replayed_tokens']['run_b']==8

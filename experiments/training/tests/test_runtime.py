@@ -6,7 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 import torch
 from experiments.training import run
-from experiments.training.runtime import memory_peaks
+from experiments.training.runtime import memory_peaks, environment_record
+from types import SimpleNamespace
 
 class RuntimeTest(unittest.TestCase):
     def test_cpu_segments_completed_and_interrupted(self):
@@ -22,6 +23,18 @@ class RuntimeTest(unittest.TestCase):
             self.assertIn('environment', rows[0])
             self.assertIsNone(rows[0]['peak_allocated_gib'])
             self.assertTrue(all('utc' in row for row in rows))
+
+    def test_gpu_uuid_prefix_matches_driver(self):
+        uuid = "1234abcd-0000-0000-0000-000000000000"
+        properties = SimpleNamespace(name="NVIDIA GeForce RTX 3090", uuid=uuid)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(torch.cuda, 'get_device_properties', return_value=properties), patch(
+                'experiments.training.runtime.subprocess.check_output',
+                return_value=f"GPU-{uuid}, 550.54.15\n",
+            ):
+                result = environment_record(torch.device('cuda'), folder)
+        self.assertEqual(result['gpu']['driver'], '550.54.15')
+        self.assertEqual(result['gpu']['uuid'], 'GPU-' + uuid)
 
     def test_memory_units_with_mock_cuda(self):
         with patch.object(torch.cuda,'max_memory_allocated',return_value=2**31), patch.object(torch.cuda,'max_memory_reserved',return_value=3*2**30):

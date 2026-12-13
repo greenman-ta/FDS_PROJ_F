@@ -1,6 +1,6 @@
 # Track F integration: implementation and reuse
 
-This work implements the explicitly authorized prompt on `codex/integration`, starting from main `282dc6b`, merging evaluation `df5fdea` and training `83d0700` with `--no-ff`. The existing local evaluation edits, including `checkpoint_metadata.py`, were copied into the isolated integration worktree. No main commit/merge or remote push is part of this delivery. No GPU job, rental, installation or corpus/model download was performed during implementation.
+This work implements the explicitly authorized prompt on `integration`, starting from main `282dc6b`, merging evaluation `df5fdea` and training `83d0700` with `--no-ff`. The existing local evaluation edits, including `checkpoint_metadata.py`, were copied into the isolated integration worktree. No main commit/merge or remote push is part of this delivery. No GPU job, rental, installation or corpus/model download was performed during implementation.
 
 ## New files and reuse boundaries
 
@@ -25,7 +25,7 @@ This work implements the explicitly authorized prompt on `codex/integration`, st
 | `experiments/tests/test_track_f_jobs.py` | Real template validation, registry/hash selection, source snapshot/contract, sequential full workflow with inert commands, existing CLI forwarding, measured pilot summary, package finalization and parameter-inventory convention. |
 | `experiments/tests/test_faq_integration.py` | Reads the installed pinned harness YAML definitions and compares unchanged prompt/choice/metric fields; synthetic dataset rows exercise screening without a download. |
 | `experiments/tests/test_cpu_report_integration.py` | Tiny real MiniPLE/optimizer/loader training with synthetic monitors, interruption and resume, followed by real offline collectors and report generation from explicitly synthetic benchmark data. It verifies interfaces, not scientific scores. |
-| `docs/TRACK_F_PROPOSAL.md` | Exact field/section structure of `templates/PROPOSAL.md`; all fields filled or explicitly TBD, with the exploratory criterion departure disclosed. |
+| `docs/TRACK_F_PROPOSAL.md` | Exact field/section structure of `templates/PROPOSAL.md`; all fields filled or explicitly TBD, with the prespecified Italian-test/English-retention criterion disclosed. |
 | `docs/TRACK_F_RUNBOOK.md` | Consolidated commands and operational semantics for Daniele, grounded in existing CLI/API signatures. |
 | `docs/TRACK_F_IMPLEMENTATION.md` | This reuse map and validation/remaining-work record. |
 
@@ -43,7 +43,7 @@ The final verification record is appended after the complete suite. No original 
 
 Required GPU evidence: real dataset/harness access and full-suite scoring; 3090 BF16/FlashAttention/Liger compatibility; peak memory; original LR/full-vocabulary stability; throughput and monitoring/save/evaluation costs; interrupted-resume replay; feasible common milestone subset. Daniele approved the 20M pilot configuration, not an assistant-launched GPU job or allocation.
 
-Human completion remains exactly the interpretation that logs cannot supply: meaningful failure discussion, strongest supported conclusion, next experiment, final author names/allocation details, and agreement on the team's exploratory departure from the proposal's binary success criterion. Missing measurements stay unknown; they are not replaced with estimated results. Single seed is labelled preliminary.
+Human completion remains exactly the interpretation that logs cannot supply: meaningful failure discussion, strongest supported conclusion, next experiment, final author names/allocation details. Missing measurements stay unknown; they are not replaced with estimated results. Single seed is labelled preliminary.
 
 
 Final local verification, 12 December 2026 (delivery resumed 13 December):
@@ -56,3 +56,15 @@ Final local verification, 12 December 2026 (delivery resumed 13 December):
 - `git diff --check`, shell syntax checks and the wrapper's pilot dry-run: PASS.
 
 Environment: the already installed local `miniple` Conda Python on macOS, CPU only, with bytecode/cache output redirected or disabled. These checks do not certify GPU timing, memory, full-corpus yield or scientific results. No main changes or remote push.
+
+## Review corrections — 13 December 2026
+
+The branch is now named `integration`, as explicitly requested; the `codex/` prefix was a default convention. Main and remote refs are unchanged. The review was checked against TRACKS (opening success criterion), DELIVERABLES, PROTOCOL (public development set, timing, buffers), REPORT/result templates and the proposal slide. Changes are limited to the requested reporting/runtime fixes and their necessary documentation/protocol consistency.
+
+- Normalize the Torch/nvidia-smi UUID prefix before matching; preserve the canonical GPU-prefixed UUID and driver. Regression tested with fake CUDA properties and nvidia-smi output.
+- Replace the earlier D7 no-primary-metric design with the explicitly selected strict Italian-test and English-retention criterion. Report and result.draft.json compute A success and replay usefulness, including failure conditions, without rounding comparisons. Benchmark/FAQ results remain secondary; seed 1337 remains preliminary. No existing runtime plan was found in either checkout, so only the plan template required updating.
+- Fill the official result table, method/reproduction sections, existing environment/package/thread facts, correctness records and the public-development-set limitation. Attribute all matching ledger attempts (including failures) to each run, retain shared costs in the full ledger and keep unknown measurements explicit.
+- Compute gaps from existing UTC segment boundaries separately from process/loop times; missing ends remain unknown. Count all 25 parameter-free buffer instances in the default FP32 model: 10,485,760 bytes, using meta tensors without allocating model weights.
+- Reuse the existing report builders/ledger/evidence and model class. No new collector or scorer. `experiments/tests/test_track_f_review.py` adds synthetic checks for criteria, table costs/final FAQ/replay, environment fields, downtime, correctness evidence and buffer bytes; the existing CPU report integration checks the generated JSON and Markdown.
+
+Review validation: full evaluation/workflow pytest suite **203 passed**; training unittest suite **8 passed**, including the UUID/driver regression. The earlier **29 starter tests** remain unchanged and were not rerun for these reporting/runtime-only edits. `git diff --check` PASS. No GPU execution, new measurements, main changes or push.

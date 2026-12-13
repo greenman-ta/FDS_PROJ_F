@@ -1,6 +1,6 @@
 {
   "seed": 1337,
-  "hypothesis": "At equal CPT budget, English replay may trade Italian adaptation for English retention; describe both effects without a success threshold.",
+  "hypothesis": "At equal CPT budget, English replay reduces the increase in frozen English CE relative to Italian-only CPT while still improving reserved Italian-test CE over the original model. Reject the replay hypothesis if either condition fails; conclusions are preliminary with seed 1337.",
   "native_task": "evalita_faq",
   "experiment_ids": {
     "baseline": "exp00_base50b",

@@ -493,8 +493,6 @@ def generate_track_f_report(
         "",
         "## Question and claim",
         "",
-        "Study design: exploratory.",
-        "",
         "Compare the original MiniPLE checkpoint with continued "
         "pretraining Run A (100% Italian) and Run B "
         "(75% Italian / 25% English).",
@@ -566,7 +564,7 @@ def generate_track_f_report(
         "",
         "## Cost and limitations",
         "",
-        "This is an exploratory study. Report actual GPU-hours, "
+        "Report actual GPU-hours, "
         "failures, incomplete evaluations and limitations. "
         "Do not treat smoke tests as scientific-full results.",
         "",

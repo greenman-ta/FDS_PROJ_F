@@ -42,7 +42,10 @@ def environment_record(device, directory):
             lines = subprocess.check_output(command, text=True, timeout=10).splitlines()
             for line in lines:
                 uuid, driver = (part.strip() for part in line.split(",", 1))
-                if gpu["uuid"] == uuid or (gpu["uuid"] is None and len(lines) == 1):
+                if (
+                    gpu["uuid"] is not None
+                    and gpu["uuid"].removeprefix("GPU-").lower() == uuid.removeprefix("GPU-").lower()
+                ) or (gpu["uuid"] is None and len(lines) == 1):
                     gpu.update(uuid=uuid, driver=driver)
         except (OSError, subprocess.SubprocessError, ValueError):
             pass
