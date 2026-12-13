@@ -152,7 +152,7 @@ def environment_fields(evidence, configs, tables):
                 'gpu_model_and_uuid': {'model': gpu.get('model'), 'uuid': gpu.get('uuid')},
                 'driver_cuda_pytorch': {'driver': gpu.get('driver'), 'cuda': env.get('cuda_version'), 'pytorch': env.get('torch_version')},
                 'cpu_ram_storage': {key: env.get(key) for key in ('cpu', 'cpu_count', 'ram_bytes', 'storage_path', 'storage_total_bytes', 'storage_free_bytes')},
-                'compile_and_thread_settings': {'compile': runtime.get('compile'), 'dtype': runtime.get('dtype', configs[role].get('dtype')),
+                'compile_and_thread_settings': {'compile': runtime.get('compile'), 'compile_mode': runtime.get('compile_mode'), 'dtype': runtime.get('dtype', configs[role].get('dtype')),
                                                 'master_dtype': runtime.get('master_dtype'), 'torch_threads': env.get('torch_threads'),
                                                 'torch_interop_threads': env.get('torch_interop_threads')},
             }
@@ -469,7 +469,15 @@ def build_bundle(repo, work, plan):
                                benchmark_outputs=[str(p) for p in evaluation_paths], task_specific_outputs=["tables/italian_test.json", "demo/generations.json"],
                                test_set_status=DEVELOPMENT_LIMITATION)
     draft["timing"].update(definition="ledger allocated process wall time; segments are nested diagnostics",
-                            compile_cache_policy="CPT torch.compile disabled; no trainer compilation cache. Evaluation/generation settings remain in recorded commands.",
+                            compile_cache_policy={
+                                "per_training_run": {
+                                    role: [{key: item[key] for key in ("segment_id", "compile", "compile_mode")}
+                                           for item in records]
+                                    for role, records in environment["compile_and_thread_settings"].items()
+                                },
+                                "cache_state": "not recorded",
+                                "timing": "Model compilation and first-update autotuning are included in training segments, including resumes. Evaluation/generation settings remain in recorded commands.",
+                            },
                             segments_and_interruptions={row["role"]: {"records": evidence[row["role"]]["segment_records"], **row["downtime"]} for row in resources if row["role"] in evidence})
     draft["data"].update(tokenizer_sha256=summary["baseline"]["tokenizer_sha256"],
                          validation_sha256={language: summary["baseline"][language]["data_sha256"] for language in ("it", "en")},

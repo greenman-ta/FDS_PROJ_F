@@ -27,7 +27,10 @@ from experiments.training.checkpointing import (
 )
 from pathlib import Path
 
-from train import autocast_context, choose_device, choose_dtype
+from train import autocast_context, choose_device, choose_dtype, compile_training_model
+
+
+COMPILE_MODE = "max-autotune-no-cudagraphs"
 
 
 def train_update(
@@ -511,7 +514,7 @@ def build_training_optimizer(model, config: dict, device: torch.device):
         beta2=settings["beta2"],
         muon_momentum=settings["muon_momentum"],
         muon_ns_steps=ns_steps,
-        compile=False,
+        compile=device.type == "cuda",
     )
     return make_optimizer(model, args, device)
 
@@ -675,8 +678,13 @@ def execute_training(
             log_file.write(json.dumps(record, allow_nan=False) + "\n")
             log_file.flush()
 
+        # Compile inside the timed segment; monitoring and saves keep the raw model.
+        training_model = (
+            compile_training_model(model, COMPILE_MODE)
+            if timing_device.type == "cuda" else model
+        )
         updates = iter_training_updates(
-            model,
+            training_model,
             optimizer,
             loaders,
             **loop_config,
@@ -792,7 +800,8 @@ def _launch_run(config: dict, run_dir: Path, *, monitor, resume: bool) -> None:
     runtime.update(
         device=str(device),
         master_dtype="fp32",
-        compile=False,
+        compile=device.type == "cuda",
+        compile_mode=COMPILE_MODE if device.type == "cuda" else None,
         cuda_tf32=device.type == "cuda",
     )
     corpus_dir = Path(config["corpus_dir"])

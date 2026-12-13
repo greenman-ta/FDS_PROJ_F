@@ -123,6 +123,10 @@ def test_tiny_training_resume_to_report(tmp_path):
     assert draft['parameters']['parameter_free_buffer_bytes']==10_485_760
     assert draft['environment']['package_versions_file']=='tables/environment.json'
     assert draft['environment']['compile_and_thread_settings']['run_a'][0]['compile'] is False
+    policy=draft['timing']['compile_cache_policy']
+    assert policy['per_training_run']['run_a'][0]['compile'] is False
+    assert policy['per_training_run']['run_a'][0]['compile_mode'] is None
+    assert policy['cache_state']=='not recorded'
     assert draft['timing']['segments_and_interruptions']['run_b']['downtime_seconds']>=0
     assert draft['correctness_checks']
     assert (result/'tables/faq_by_checkpoint.csv').exists()

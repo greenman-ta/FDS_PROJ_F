@@ -88,12 +88,13 @@ def test_environment_template_fields_come_from_saved_records(tmp_path):
          'cpu':'fixture CPU','cpu_count':8,'ram_bytes':123,'storage_path':'/work','storage_total_bytes':1000,
          'storage_free_bytes':900,'torch_threads':4,'torch_interop_threads':2,'packages':{'flash-attn':'2.8.3','liger-kernel':'0.8.4'}}
     evidence={'run_a':{'segment_records':[{'event':'segment_start','segment_id':'one','environment':env,
-                                         'runtime':{'compile':False,'dtype':'bf16','master_dtype':'fp32'}}]}}
+                                         'runtime':{'compile':True,'compile_mode':'max-autotune-no-cudagraphs','dtype':'bf16','master_dtype':'fp32'}}]}}
     result=environment_fields(evidence,{'run_a':{'dtype':'bf16'}},tmp_path)
     assert result['gpu_model_and_uuid']['run_a'][0]['uuid']=='GPU-example'
     assert result['driver_cuda_pytorch']['run_a'][0]['driver']=='550.54.15'
     assert result['cpu_ram_storage']['run_a'][0]['ram_bytes']==123
-    assert result['compile_and_thread_settings']['run_a'][0]['compile'] is False
+    assert result['compile_and_thread_settings']['run_a'][0]['compile'] is True
+    assert result['compile_and_thread_settings']['run_a'][0]['compile_mode']=='max-autotune-no-cudagraphs'
     assert result['compile_and_thread_settings']['run_a'][0]['torch_threads']==4
     assert result['package_versions_file']=='tables/environment.json'
     assert json.loads((tmp_path/'environment.json').read_text())['run_a'][0]['environment']['packages']['liger-kernel']=='0.8.4'
