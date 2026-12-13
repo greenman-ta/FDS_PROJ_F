@@ -1,0 +1,26 @@
+{
+  "label": "post_hoc_exploratory",
+  "evaluation_kind": "exploratory",
+  "declared": "2026-12-13",
+  "declaration": "docs/TRACK_F_POSTHOC_MULTIBLIMP.md",
+  "language": "it",
+  "task": "multiblimp_ita",
+  "harness_task_yaml": "multiblimp/multiblimp_ita.yaml",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "dataset": "jumelet/multiblimp",
+  "dataset_name": "ita",
+  "revision": "de923efa8d2483d6b13364ee68e65308e990a991",
+  "split": "train",
+  "primary_metric": "acc",
+  "secondary_metrics": ["acc_norm"],
+  "chance": 0.5,
+  "num_fewshot": 0,
+  "batch_size": 8,
+  "seeds": {
+    "random_seed": 0,
+    "numpy_random_seed": 1234,
+    "torch_random_seed": 1234,
+    "fewshot_random_seed": 1234
+  },
+  "roles": ["baseline", "run_a", "run_b"]
+}
