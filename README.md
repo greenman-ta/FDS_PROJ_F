@@ -1,106 +1,150 @@
-# MiniPLE: small language models, measurable improvements
+# Track F: teaching an English model Italian without forgetting English
 
-Build and test an improvement to a **146,496,016-parameter language model** on **one NVIDIA RTX 3090 (24 GB)**. Choose one main track, state a hypothesis, run controlled experiments, and explain what the evidence supports. A well-explained negative result is a valid research outcome.
+Our Track F project for the [MiniPLE challenge](https://github.com/spindro/miniple-challenge): adapt the supplied English model (146.5M parameters, 50B training tokens) to Italian with continued pretraining. We tried three strategies to see what works, because one goal was to keep the model's English.
 
-**3B and 50B refer to training tokens, not model parameters.** Both supplied checkpoints have the same 146.5M-parameter architecture. The default command trains a new model from random initialization for approximately 3B tokens. It does not load either supplied checkpoint.
+All runs start from the same checkpoint and train on 1.5B tokens with the same seed, schedule and evaluation. We measure loss (cross-entropy, lower is better) in Italian and English, and accuracy on English and Italian benchmarks.
 
-## Source code and optional checkpoints
+## The three experiments
 
-Get the source from the public [spindro/miniple-challenge repository](https://github.com/spindro/miniple-challenge) and the optional checkpoints from [release v1.1.0](https://github.com/spindro/miniple-challenge/releases/tag/v1.1.0). The source checkout includes code, documents, assignment and historical results, and the **frozen validation file and tokenizer**. The two full training checkpoints are separate release assets. **Scratch training needs neither checkpoint.** Training data is reconstructed locally and is not distributed.
-
-Start with **source release v1.1.0** and follow [the installation guide](docs/SETUP.md): create the environment, verify the bundled references, prepare the training data, and launch your first experiment. The supplied requirements include the verified data-preparation dependency, `datasets==5.0.1`.
-
-Follow [the download and distribution guide](docs/DISTRIBUTION.md). No GitHub account or invitation is required to download the public assignment. Download only what your experiment uses:
-
-```bash
-# Reference evaluation: download only the 3B-token checkpoint.
-python3 scripts/download_checkpoints.py --checkpoint 3b
-python3 scripts/verify_artifacts.py --checkpoints 3b
-
-# E/F adaptation: use --checkpoint 50b and verify --checkpoints 50b instead.
-```
-
-The downloader reads its repository and release tag from `distribution.json` and verifies each checkpoint against the supplied SHA256 manifest before installing it.
-
-## Choose a track
-
-| Track | Main question | Starting point | Primary result |
+| Run | Data | Trained | Idea |
 |---|---|---|---|
-| A — Quality at equal tokens | Can you learn a better model from the same token budget? | Random initialization | Lower fixed held-out next-token loss at 2,999,910,400 tokens |
-| B — Token efficiency | Can you reach the baseline quality with fewer tokens? | Random initialization | Fewer tokens to validation loss ≤ 3.0082439556717873 |
-| C — Training speed | Can you reach that quality sooner on one 3090? | Random initialization | Less elapsed training time to the same target |
-| D — Data mixtures | Can better data selection or ordering improve learning? | Random initialization | A declared A, B, or C objective, with the model recipe controlled |
-| E — Instruction tuning | Can you turn the 50B base model into a useful instruction follower? | Supplied 50B checkpoint | Held-out instruction-following quality and retained base capabilities |
-| F — Italian | Can you produce a useful Italian model? | 50B checkpoint for adaptation, or a separately reported 3B scratch run | Italian quality, token efficiency, and English retention |
+| A | 100% Italian | whole model | the simplest approach |
+| B | 75% Italian, 25% English | whole model | English replay limits forgetting |
+| C | as Run B | LoRA adapters only (rank 64) | LoRA learns less but forgets less |
 
-Architecture, optimizer, and systems ideas include MoEs, n-gram features, learning-rate or optimizer changes, training-speedrun techniques, and multi-token prediction. These are options, not a required checklist. See [the complete track briefs](docs/TRACKS.md).
+## Run A: 100% Italian
 
-## Start here
+![Run A: Italian and English loss](results/track_f/figures/run_a_loss.png)
 
-1. Read [setup and commands](docs/SETUP.md), then inspect [the baseline](docs/BASELINE.md).
-2. Read [comparison rules](docs/PROTOCOL.md) before choosing your metric.
-3. Study [how the code works](docs/CODE_GUIDE.md) and the [reading guide](docs/READING.md).
-4. Fill in [your experiment proposal](templates/PROPOSAL.md) and make one small, testable change.
-5. Submit the [report](templates/REPORT.md), raw results, code, and model artifacts described in [deliverables](docs/DELIVERABLES.md).
+Italian loss falls from 4.17 to 1.84; English loss jumps from 2.80 to above 4.2 right away and ends at 4.32.
 
-Agents working in this folder should read [AGENTS.md](AGENTS.md). Course staff should read [INSTRUCTOR.md](docs/INSTRUCTOR.md).
+| Benchmark | Original | Run A | Change (points) |
+|---|---:|---:|---:|
+| HellaSwag EN | .392 | .277 | -11.5 |
+| PIQA EN | .680 | .561 | -11.9 |
+| ARC-Easy EN | .584 | .319 | -26.5 |
+| ARC-Challenge EN | .276 | .227 | -4.9 |
+| HellaSwag IT | .293 | .328 | +3.5 |
+| PIQA IT | .511 | .579 | +6.8 |
+| ARC-Easy IT | .272 | .387 | +11.5 |
+| ARC-Challenge IT | .250 | .257 | +0.7 |
+| Evalita FAQ (mean of 6 prompts) | .260 | .268 | +0.8 |
+| MultiBLiMP-ita | .572 | .953 | +38.1 |
 
-The [classroom presentation](presentation/README.md) includes an editable PowerPoint with speaker notes and a PDF copy.
+## Run B: 75% Italian, 25% English
 
-## First commands
+![Run B: Italian and English loss](results/track_f/figures/run_b_loss.png)
 
-On the allocated Linux machine, clone the assignment and prepare the environment and data:
+Italian loss ends at 1.88, close to Run A; English loss rises much less and ends at 3.09.
 
-```bash
-git clone --branch v1.1.0 https://github.com/spindro/miniple-challenge.git
-cd miniple-challenge
-python3 scripts/check_starter.py
-python3 scripts/verify_artifacts.py --checkpoints none
-bash scripts/install.sh
-source .venv/bin/activate
-python -m unittest discover -s tests -v
-python -u prepare_data.py --out-dir data/ultrafineweb_3b
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
-(cd data/ultrafineweb_3b && sha256sum --check ../../baselines/3b/data.sha256)
-```
+| Benchmark | Original | Run B | Change (points) |
+|---|---:|---:|---:|
+| HellaSwag EN | .392 | .330 | -6.2 |
+| PIQA EN | .680 | .640 | -4.0 |
+| ARC-Easy EN | .584 | .509 | -7.5 |
+| ARC-Challenge EN | .276 | .257 | -1.9 |
+| HellaSwag IT | .293 | .326 | +3.3 |
+| PIQA IT | .511 | .583 | +7.2 |
+| ARC-Easy IT | .272 | .386 | +11.4 |
+| ARC-Challenge IT | .250 | .252 | +0.2 |
+| Evalita FAQ (mean of 6 prompts) | .260 | .269 | +0.9 |
+| MultiBLiMP-ita | .572 | .952 | +38.0 |
 
-After preparation and parity checks, make and record your experimental change before launching your candidate on an allocated GPU. Reproducing the unchanged baseline is optional when the supplied control meets your track's parity conditions:
+## Run C: LoRA adapters on Run B's data
 
-```bash
-GPU_ID=0 OUT_DIR=runs/my_candidate_3b bash scripts/train.sh
-```
+![Run C: Italian and English loss](results/track_f/figures/run_c_loss.png)
 
-Preparation uses CPU, network, and disk. For A/B, you may use the supplied assignment baseline as the unchanged control without retraining it after all four full training-stream SHA256s match its canonical data manifest. Keep the frozen tokenizer/validation, source order, mixture, token accounting and seed 1337 fixed, and disclose software and numerical differences. Otherwise run an unchanged control on your corpus. For C, use the supplied timing only when the documented hardware, software, cache state, timer boundaries and comparison endpoint match; otherwise run a matched reference. The supplied complete-run endpoint is not a verified earliest saved time-to-target. For D, the supplied default-data run may be the control arm when other conditions match; otherwise run a control that isolates the intentional data change. See [the baseline](docs/BASELINE.md) and [setup](docs/SETUP.md).
+Italian loss falls more slowly and ends at 2.24; English stays almost flat and ends at 2.96.
 
-## Supplied reference results
+| Benchmark | Original | Run C | Change (points) |
+|---|---:|---:|---:|
+| HellaSwag EN | .392 | .364 | -2.8 |
+| PIQA EN | .680 | .662 | -1.8 |
+| ARC-Easy EN | .584 | .538 | -4.6 |
+| ARC-Challenge EN | .276 | .270 | -0.6 |
+| HellaSwag IT | .293 | .300 | +0.7 |
+| PIQA IT | .511 | .541 | +3.0 |
+| ARC-Easy IT | .272 | .308 | +3.6 |
+| ARC-Challenge IT | .250 | .243 | -0.7 |
+| Evalita FAQ (mean of 6 prompts) | .260 | .263 | +0.3 |
+| MultiBLiMP-ita | .572 | .890 | +31.8 |
 
-| Reference | Parameters | Predicted training tokens | Fixed L2 validation CE ↓ | Perplexity ↓ |
+## Comparison
+
+| Model | Italian dev loss | Italian test loss | English loss | English change |
 |---|---:|---:|---:|---:|
-| Assignment 3B | 146,496,016 | 2,999,910,400 | 3.008244 | 20.251806 |
-| 50B | 146,496,016 | 49,999,872,000 | 2.799718 | 16.440013 |
+| Original | 4.175 | 4.160 | 2.800 | |
+| Run A | 1.842 | 1.854 | 4.320 | +1.520 |
+| Run B | 1.878 | 1.888 | 3.090 | +0.291 |
+| Run C | 2.240 | 2.244 | 2.955 | +0.156 |
 
-![Assignment 3B training and validation curves](baselines/3b/losses.png)
+<p>
+<img src="results/track_f/extra/run_c_lora/plots/curve_it_ce.png" alt="Italian dev loss of the three runs" width="49%">
+<img src="results/track_f/extra/run_c_lora/plots/curve_en_ce.png" alt="English loss of the three runs" width="49%">
+</p>
 
-The training plot includes sampled-softmax objectives with different candidate counts. Their losses are diagnostic curves; **the common comparison metric is full-vocabulary next-token cross-entropy on the frozen validation set**. Auxiliary MTP or MoE losses must be reported separately.
+Italian gain against English forgetting at each checkpoint (up and left is better):
 
-## Folder contents
+![Italian gain against English forgetting](results/track_f/extra/run_c_lora/plots/it_gain_vs_en_forgetting.png)
 
-```text
-AGENTS.md                 Instructions for coding agents
-docs/                     Track briefs, protocol, setup, background, readings
-templates/                Proposal, report, and machine-readable result template
-model.py, train.py, ...   Editable training implementation
-scripts/                  Install, train, check, evaluate, generate
-distribution.json         Repository and release used by the checkpoint downloader
-tests/                    Small CPU checks for the added loss evaluator
-data/ultrafineweb_3b/      Created locally by prepare_data.py; not distributed
-baselines/3b/             Assignment control, canonical data hashes, optional checkpoint
-baselines/historical_3b_20261022/  Archived original 3B evidence
-baselines/50b/            Original results/provenance; optional downloaded checkpoint
-baselines/validation/     Frozen validation set and tokenizer, included in Git
-runs/                     Your experiments; create a fresh directory for each run
+| Benchmark | Original | Run A | Run B | Run C |
+|---|---:|---:|---:|---:|
+| HellaSwag EN | .392 | .277 | .330 | .364 |
+| PIQA EN | .680 | .561 | .640 | .662 |
+| ARC-Easy EN | .584 | .319 | .509 | .538 |
+| ARC-Challenge EN | .276 | .227 | .257 | .270 |
+| HellaSwag IT | .293 | .328 | .326 | .300 |
+| PIQA IT | .511 | .579 | .583 | .541 |
+| ARC-Easy IT | .272 | .387 | .386 | .308 |
+| ARC-Challenge IT | .250 | .257 | .252 | .243 |
+| Evalita FAQ (mean of 6 prompts) | .260 | .268 | .269 | .263 |
+| MultiBLiMP-ita | .572 | .953 | .952 | .890 |
+
+Final checkpoints, zero-shot accuracy; differences of about 2 points or less are noise. MultiBLiMP-ita (Italian grammar) over training:
+
+![MultiBLiMP-ita accuracy of the three runs](results/track_f/extra/run_c_lora/plots/multiblimp_acc.png)
+
+- Runs A and B learn Italian equally well; Run B loses far less English.
+- Run C forgets the least English but learns clearly less Italian.
+- Evalita FAQ stays at chance for every model, so we added MultiBLiMP-ita.
+
+## Demonstrations
+
+Greedy continuation of "Il treno era in ritardo. Alla stazione, i passeggeri" (seed 1337, 96 tokens):
+
+| Model | Continuation |
+|---|---|
+| Original | ", i passeggeri, i passeggeri, i passeggeri, i passeggeri, …" |
+| Run A | "erano in attesa di una chiamata. Una donna, che aveva il volto coperto da una maschera, ha visto il treno in movimento e ha chiamato il 112. …" |
+| Run B | "erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. …" |
+| Run C | "erano in attesa di una cena. Il treno era in ritardo. Il treno era in ritardo. …" |
+
+The original drifts into English or Spanish or repeats itself; the adapted models write grammatical Italian but repeat themselves and get facts wrong. All outputs: [A and B](results/track_f/demo/generations.json), [C](results/track_f/extra/run_c_lora/demo/generations_run_c.json).
+
+## Conclusion: we choose Run B
+
+Run B is the best balance: almost all of Run A's Italian (test loss 1.888 against 1.854) with a fifth of its English forgetting (+0.29 against +1.52). Run C keeps more English but learns too little Italian. Results are single-seed and therefore preliminary.
+
+## Repository
+
+- [Full report](results/track_f/REPORT.md) and [proposal](docs/TRACK_F_PROPOSAL.md)
+- Results: [results/track_f/](results/track_f/) (Run C in `extra/run_c_lora/`, MultiBLiMP-ita in `post_hoc/multiblimp_ita/`)
+- Weights: release [track-f-v1](https://github.com/greenman-ta/FDS_PROJ_F/releases/tag/track-f-v1)
+- Code: [experiments/](experiments/); how to run: [runbook](docs/TRACK_F_RUNBOOK.md)
+
+Reproduce:
+
+```bash
+bash experiments/run_track_f.sh prepare --plan results/track_f/plan.json
+bash experiments/run_track_f.sh pilot --plan results/track_f/plan.json
+bash experiments/run_track_f.sh full --plan results/track_f/plan.json
+bash experiments/run_track_f.sh report --plan results/track_f/plan.json
+bash experiments/track_f/run_posthoc_multiblimp.sh --plan runs/track_f/full_plan.json
+bash experiments/track_f/run_c_lora.sh --plan runs/track_f/full_plan.json --source run_b
 ```
 
-The default size band is **131,846,415–161,145,617 total parameters** (±10%). Every stored expert and learned lookup entry counts. See the protocol for tied weights, auxiliary heads, and adaptation tracks. Dates, team size, and the available GPU-hour budget are supplied by the instructor; no deadline or allocation is implied by these files.
+Generate text with Run B:
 
-The supplied A/B control need not be retrained when the documented parity conditions hold. The classroom slides retain historical reference figures; this README and the protocol define the current target.
+```bash
+python scripts/generate.py --checkpoint track_f_run_b_final.pt --data-dir baselines/validation --prompt 'Il treno era in ritardo. Alla stazione, i passeggeri' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
+```

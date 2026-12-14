@@ -95,3 +95,13 @@ adapters, configurations and evidence.
   same effective step on the weights. Liu, Wang and Zhang 2026 (arXiv:2605.06654) show that
   single-learning-rate comparisons of LoRA and full fine-tuning can reverse.
 - MultiBLiMP-ita is post hoc for every run (`docs/TRACK_F_POSTHOC_MULTIBLIMP.md`).
+
+## Post-run artifact availability — 14 December 2026
+
+A packaging defect left Run C's per-attempt directories out of `track_f_run_c.tar`,
+and the compute instance was destroyed before this was noticed, so Run C's raw
+evaluation outputs were not retained. Aggregate results, training evidence and final
+weights remain available, but the original benchmark predictions and standalone
+Italian test record cannot be independently inspected. The packaging code was fixed
+after the run; the reported results were produced at commit `33d6f33`. This is a post-run disclosure,
+not a change to the declaration above. See [retained evidence and verification limits](TRACK_F_EVIDENCE_AVAILABILITY.md).

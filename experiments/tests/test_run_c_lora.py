@@ -347,6 +347,11 @@ def test_summary_and_package_for_original_a_b_c(tmp_path, monkeypatch, chosen):
         names = set(archive.getnames())
     assert 'results/track_f/extra/run_c_lora/REPORT.md' in names and 'runs/track_f/ledger.csv' in names
     assert any(name.startswith('runs/track_f/training/run_c/checkpoints/adapters/') for name in names)
+    assert 'runs/track_f/attempts/eval_run_c_64/evaluation/evaluation.json' in names
+    assert 'runs/track_f/attempts/test_run_c/evaluation/italian_test_loss.json' in names
+    assert not any(name.startswith(('runs/track_f/attempts/eval_run_a_', 'runs/track_f/attempts/eval_baseline'))
+                   for name in names)
+    assert not any(name.endswith('.pt') and '/attempts/' in name for name in names)
     assert 'ledger.csv' in (output / 'SHA256SUMS').read_text()
 
 

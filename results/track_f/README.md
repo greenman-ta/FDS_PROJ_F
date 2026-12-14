@@ -3,7 +3,7 @@
 Raw evidence: /workspace/FDS_PROJ_F/runs/track_f
 Regenerate with: python -m experiments.run_track_f report --plan results/track_f/plan.json
 
-REPORT.md: metrics and interpretation placeholders; result.draft.json: structured evidence; ledger.csv: all attempts.
+REPORT.md: results and interpretation; result.json: final structured result (result.draft.json: automatic draft); ledger.csv: all attempts.
 tables/: machine-readable inputs; plots/: curves; demo/: fixed prompts and outputs; checkpoints.md: artifacts and loading.
 
 | Phase | Evidence |

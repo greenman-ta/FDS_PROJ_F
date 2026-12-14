@@ -7,6 +7,7 @@ publishes merged checkpoints in the original format. See docs/TRACK_F_RUN_C_LORA
 import argparse
 import json
 import math
+import re
 import shutil
 import signal
 import subprocess
@@ -23,6 +24,10 @@ SPEC = REPO / "experiments/track_f/run_c.json"
 OUTPUT = Path("results/track_f/extra/run_c_lora")
 ROLES = ("pilot_c", "run_c")
 SOURCES = ("run_a", "run_b")
+# Attempt directories of every run C phase (name, optionally followed by the ledger attempt id).
+ATTEMPT = re.compile(r"(resolve_pilot_c|train_pilot_c|gate_c|resolve_run_c|train_run_c|eval_run_c_\d+|test_run_c"
+                     r"|multiblimp_run_c_\d+|demo_c|summary_c|package_c)(_[0-9a-f]{32})?")
+EVIDENCE = (".json", ".jsonl", ".csv", ".log", ".md", ".patch", ".tar")
 
 
 def load_spec(path=SPEC):
@@ -425,7 +430,7 @@ def summarize(repo, work, plan, attempt):
 
 
 def package(repo, work, attempt):
-    """Merged final checkpoint, its adapters, configs, evidence and the results folder."""
+    """Merged final checkpoint, its adapters, configs, raw attempt evidence and the results folder."""
     from validation_reference import sha256_file
     destination = work / "package"; destination.mkdir(exist_ok=True)
     path = destination / "track_f_run_c.tar"
@@ -442,6 +447,13 @@ def package(repo, work, attempt):
             archive.add(item, arcname="runs/track_f/" + item.relative_to(work).as_posix())
         for name in ("run_c_gate.json",):
             archive.add(work / name, arcname=f"runs/track_f/{name}")
+        # Raw evidence of every run C attempt (evaluations, reserved test, MultiBLiMP, logs), as in the main package.
+        # The current package attempt is appended by artifacts.finalize_package.
+        for directory in sorted((work / "attempts").iterdir()):
+            if directory.is_dir() and directory != attempt and ATTEMPT.fullmatch(directory.name):
+                for candidate in sorted(directory.rglob("*")):
+                    if candidate.is_file() and candidate.suffix in EVIDENCE:
+                        archive.add(candidate, arcname="runs/track_f/" + candidate.relative_to(work).as_posix())
     temporary.replace(path)
     # Same payload boundary as the main package, so artifacts.finalize_package can append the final ledger.
     with tarfile.open(path) as archive:

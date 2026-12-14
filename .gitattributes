@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.bin binary
+# Track F results keep their original bytes so that SHA256SUMS verifies after checkout.
+results/track_f/** -text

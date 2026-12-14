@@ -4,7 +4,9 @@
 
 Compare the original MiniPLE checkpoint with continued pretraining Run A (100% Italian) and Run B (75% Italian / 25% English).
 
-Primary and replay criteria are calculated below from saved final measurements; broader conclusions require interpretation.
+Two later additions are reported separately and do not enter the primary A/B verdict: a post-hoc MultiBLiMP-ita evaluation of every checkpoint, and an exploratory Run C (LoRA adapters on Run B's configuration).
+
+Primary and replay criteria are calculated below from saved final measurements; see Interpretation for the discussion.
 
 ## Primary criterion
 
@@ -12,9 +14,9 @@ Prespecified comparisons; seed 1337, preliminary point-estimate results. Equalit
 
 | Checkpoint | IT reserved-test CE | EN frozen CE | EN change from original |
 |---|---:|---:|---:|
-| baseline | 4.15995757824707 | 2.799484871327877 | 0.0 |
-| run_a | 1.853591919532776 | 4.319630324840546 | 1.5201454535126686 |
-| run_b | 1.888232594670105 | 3.0902697518467903 | 0.29078488051891327 |
+| Original | 4.1600 | 2.7995 | 0.0000 |
+| A | 1.8536 | 4.3196 | +1.5201 |
+| B | 1.8882 | 3.0903 | +0.2908 |
 
 A succeeds: **yes**; IT(A) < IT(original).
 Replay is useful: **yes**; delta_EN(B) < delta_EN(A) AND IT(B) < IT(original).
@@ -31,11 +33,7 @@ Both CPT conditions independently initialize the supplied 50B weights with fresh
 | run_a | full_vocabulary | 0.0006 / 0.0008 | 0.1 / 0 (original helper groups) | 5000000 / 450000000 | 163840 / 20 | FP32 master + bf16 compute |
 | run_b | full_vocabulary | 0.0006 / 0.0008 | 0.1 / 0 (original helper groups) | 5000000 / 450000000 | 163840 / 20 | FP32 master + bf16 compute |
 
-The scientific peaks 0.0006/0.0008 are unchanged from the original. Full-vocabulary loss throughout CPT deliberately differs from the original sampled-softmax-to-full curriculum. Training loss is plotted separately from held-out CE.
-Use actual non-padding targets; final budgets and mixture boundaries are exact, partial updates are counted, recovery replay adds exposures and cost. Dev IT (2M) / frozen EN (262,144) monitoring every 50M, recovery every 10M, permanents every 150M; best-dev is distinct from the final equal-budget comparison.
-Final reserved IT test: 5M targets on original/final A/final B only. Benchmark evaluation is zero-shot, full coverage, batch 8, unchanged original prompts and pinned revisions. FAQ six-prompt means are secondary; context is 2048 and tokenizer vocabulary 32,768.
-Parameter-free buffers of the default FP32 model: **10,485,760 bytes** across **25 instances**. All repeated RoPE cos/sin tables and local_mask are counted. These bytes exclude activations, KV cache and optimizer state; see tables/model_buffers.json.
-Total/trainable/deployed parameters: 146,496,016; active unique forward scalars: 108,748,432 under the full-head/one-PLE-row convention; auxiliary: 0.
+Peak learning rates are the original ones; the loss is the full-vocabulary loss throughout. Italian dev (2M targets) and English frozen CE are monitored every 50M targets, and permanent checkpoints are saved every 150M. The reserved Italian test (5M targets) is evaluated once, on the original and the final A and B. Benchmarks are zero-shot with the original prompts. Context 2048, vocabulary 32,768, 146,496,016 parameters.
 
 ## Reproduction
 
@@ -50,62 +48,20 @@ bash experiments/run_track_f.sh report --plan results/track_f/plan.json
 
 Resume by rerunning the same mode/plan command. Completed phases are skipped; existing training uses its recovery checkpoint. Full requires the completed pilot and approved common benchmark grid.
 
-Equivalent full development evaluation for baseline (creates a fresh attempt):
+Later additions, run after `full` on the same plan:
 
 ```bash
-python -m experiments.run_evaluation --experiment-id exp00_base50b --checkpoint /workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt --data-dir baselines/validation --italian-data-dir /workspace/FDS_PROJ_F/runs/track_f/corpus/it/tokens --full --scientific --batch-size 8 --loss-batch-size 4 --loss-device cuda --loss-dtype bf16 --italian-target-count 2000000
+bash experiments/track_f/run_posthoc_multiblimp.sh --plan runs/track_f/full_plan.json
+bash experiments/track_f/run_c_lora.sh --plan runs/track_f/full_plan.json --source run_b
 ```
 
-Equivalent full development evaluation for run_a (creates a fresh attempt):
+Every executed command, with its code revision and source snapshot, is in [ledger.csv](ledger.csv). The fixed demonstrations use greedy decoding, seed 1337, 96 new tokens and the three prompts in [plan.json](plan.json), for example:
 
 ```bash
-python -m experiments.run_evaluation --experiment-id exp01_a_it100_s1337 --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --italian-data-dir /workspace/FDS_PROJ_F/runs/track_f/corpus/it/tokens --full --scientific --batch-size 8 --loss-batch-size 4 --loss-device cuda --loss-dtype bf16 --italian-target-count 2000000
+python scripts/generate.py --checkpoint track_f_run_b_final.pt --data-dir baselines/validation --prompt 'Il treno era in ritardo. Alla stazione, i passeggeri' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
 ```
 
-Equivalent full development evaluation for run_b (creates a fresh attempt):
-
-```bash
-python -m experiments.run_evaluation --experiment-id exp02_b_it75_en25_s1337 --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --italian-data-dir /workspace/FDS_PROJ_F/runs/track_f/corpus/it/tokens --full --scientific --batch-size 8 --loss-batch-size 4 --loss-device cuda --loss-dtype bf16 --italian-target-count 2000000
-```
-
-Fixed greedy demonstration commands (preserve all settings and prompts):
-
-```bash
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt --data-dir baselines/validation --prompt 'La mattina, prima di uscire di casa, Maria' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt --data-dir baselines/validation --prompt 'L'"'"'acqua passa dallo stato liquido a quello gassoso quando' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt --data-dir baselines/validation --prompt 'Il treno era in ritardo. Alla stazione, i passeggeri' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'La mattina, prima di uscire di casa, Maria' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'L'"'"'acqua passa dallo stato liquido a quello gassoso quando' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'Il treno era in ritardo. Alla stazione, i passeggeri' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'La mattina, prima di uscire di casa, Maria' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'L'"'"'acqua passa dallo stato liquido a quello gassoso quando' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-python scripts/generate.py --checkpoint /workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt --data-dir baselines/validation --prompt 'Il treno era in ritardo. Alla stazione, i passeggeri' --temperature 0 --top-k 0 --top-p 1 --seed 1337 --max-new-tokens 96 --no-compile --no-cuda-graph
-```
-
-Recorded code revisions: 99e2c6f5fc2e37847d8d04d65fea2436000d6d41, e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9
-Exact executed subprocess commands, source snapshots/patch hashes, times and paths: ledger.csv. Model/data identities: checkpoints.md and tables/corpus_evidence.json. Package versions and device/driver/CPU/RAM/storage/thread evidence: tables/environment.json.
-
-Correctness evidence (recorded outcomes, not inferred test scores):
-
-```json
-[
-  {
-    "check": "preflight CPU suites, starter and frozen references",
-    "status": "completed",
-    "attempt_id": "22202657f6fc4e258da77cb683a775a0",
-    "log_path": "checks/preflight_22202657f6fc4e258da77cb683a775a0.log",
-    "command": "[\"bash\", \"/workspace/FDS_PROJ_F/experiments/track_f/bootstrap.sh\", \"/workspace/FDS_PROJ_F/runs/track_f/attempts/environment_0e14716528b94b3eb2866e88d438b3da/spec.json\"]",
-    "log_available": true
-  },
-  {
-    "check": "pilot interruption/resume",
-    "status": "passed",
-    "source": "/workspace/FDS_PROJ_F/runs/track_f/pilot_resume_verified.json",
-    "replayed_targets": 163840,
-    "segments": 2
-  }
-]
-```
+Correctness checks: the preflight CPU test suites completed ([log](checks/preflight_22202657f6fc4e258da77cb683a775a0.log)) and the pilot passed an interruption and resume test.
 
 ## Results
 
@@ -121,509 +77,23 @@ Italian and English CE/PPL are reported separately. Do not interpret their absol
 
 ## Benchmark results
 
-### EN — scientific_full
+Final checkpoints, zero-shot, original prompts and metrics. Run C is the exploratory addition described below. Values for every checkpoint, with standard errors: [tables/benchmark_metrics.csv](tables/benchmark_metrics.csv); curves: [benchmark_plots/](benchmark_plots/).
 
-| Experiment | Task | Metric | Accuracy | Std. error | N examples |
-|---|---|---|---:|---:|---:|
-| exp00_base50b @ 0 CPT targets | hellaswag | acc | 0.3293 | 0.0047 | N/A |
-| exp00_base50b @ 0 CPT targets | hellaswag | acc_norm | 0.3923 | 0.0049 | N/A |
-| exp00_base50b @ 0 CPT targets | piqa | acc | 0.6795 | 0.0109 | N/A |
-| exp00_base50b @ 0 CPT targets | piqa | acc_norm | 0.6687 | 0.0110 | N/A |
-| exp00_base50b @ 0 CPT targets | arc_easy | acc | 0.5838 | 0.0101 | N/A |
-| exp00_base50b @ 0 CPT targets | arc_easy | acc_norm | 0.5210 | 0.0103 | N/A |
-| exp00_base50b @ 0 CPT targets | arc_challenge | acc | 0.2602 | 0.0128 | N/A |
-| exp00_base50b @ 0 CPT targets | arc_challenge | acc_norm | 0.2765 | 0.0131 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | hellaswag | acc | 0.2747 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | hellaswag | acc_norm | 0.2911 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | piqa | acc | 0.5642 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | piqa | acc_norm | 0.5680 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_easy | acc | 0.3590 | 0.0098 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_easy | acc_norm | 0.3481 | 0.0098 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_challenge | acc | 0.1920 | 0.0115 | N/A |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_challenge | acc_norm | 0.2287 | 0.0123 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | hellaswag | acc | 0.2700 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | hellaswag | acc_norm | 0.2851 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | piqa | acc | 0.5637 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | piqa | acc_norm | 0.5522 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_easy | acc | 0.3359 | 0.0097 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_easy | acc_norm | 0.3283 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_challenge | acc | 0.1937 | 0.0115 | N/A |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_challenge | acc_norm | 0.2406 | 0.0125 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | hellaswag | acc | 0.2720 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | hellaswag | acc_norm | 0.2825 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | piqa | acc | 0.5528 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | piqa | acc_norm | 0.5446 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_easy | acc | 0.3215 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_easy | acc_norm | 0.3178 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_challenge | acc | 0.1715 | 0.0110 | N/A |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_challenge | acc_norm | 0.2150 | 0.0120 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | hellaswag | acc | 0.2693 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | hellaswag | acc_norm | 0.2789 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | piqa | acc | 0.5609 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | piqa | acc_norm | 0.5506 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_easy | acc | 0.3060 | 0.0095 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_easy | acc_norm | 0.3194 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_challenge | acc | 0.1920 | 0.0115 | N/A |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_challenge | acc_norm | 0.2432 | 0.0125 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | hellaswag | acc | 0.2720 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | hellaswag | acc_norm | 0.2795 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | piqa | acc | 0.5577 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | piqa | acc_norm | 0.5533 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_easy | acc | 0.3245 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_easy | acc_norm | 0.3266 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_challenge | acc | 0.1937 | 0.0115 | N/A |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_challenge | acc_norm | 0.2227 | 0.0122 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | hellaswag | acc | 0.2692 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | hellaswag | acc_norm | 0.2778 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | piqa | acc | 0.5511 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | piqa | acc_norm | 0.5403 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_easy | acc | 0.3190 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_easy | acc_norm | 0.3157 | 0.0095 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_challenge | acc | 0.1920 | 0.0115 | N/A |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_challenge | acc_norm | 0.2201 | 0.0121 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | hellaswag | acc | 0.2665 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | hellaswag | acc_norm | 0.2774 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | piqa | acc | 0.5506 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | piqa | acc_norm | 0.5484 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_easy | acc | 0.3173 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_easy | acc_norm | 0.3123 | 0.0095 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_challenge | acc | 0.1834 | 0.0113 | N/A |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_challenge | acc_norm | 0.2227 | 0.0122 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | hellaswag | acc | 0.2745 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | hellaswag | acc_norm | 0.2813 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | piqa | acc | 0.5609 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | piqa | acc_norm | 0.5435 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_easy | acc | 0.3215 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_easy | acc_norm | 0.3262 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_challenge | acc | 0.1817 | 0.0113 | N/A |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_challenge | acc_norm | 0.2355 | 0.0124 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | hellaswag | acc | 0.2694 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | hellaswag | acc_norm | 0.2766 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | piqa | acc | 0.5588 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | piqa | acc_norm | 0.5501 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_easy | acc | 0.3093 | 0.0095 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_easy | acc_norm | 0.3169 | 0.0095 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_challenge | acc | 0.1715 | 0.0110 | N/A |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_challenge | acc_norm | 0.2235 | 0.0122 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | hellaswag | acc | 0.2708 | 0.0044 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | hellaswag | acc_norm | 0.2774 | 0.0045 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | piqa | acc | 0.5615 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | piqa | acc_norm | 0.5473 | 0.0116 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_easy | acc | 0.3190 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_easy | acc_norm | 0.3287 | 0.0096 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_challenge | acc | 0.1749 | 0.0111 | N/A |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_challenge | acc_norm | 0.2270 | 0.0122 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | hellaswag | acc | 0.2988 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | hellaswag | acc_norm | 0.3250 | 0.0047 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | piqa | acc | 0.6164 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | piqa | acc_norm | 0.6181 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_easy | acc | 0.4840 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_easy | acc_norm | 0.4625 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_challenge | acc | 0.2108 | 0.0119 | N/A |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_challenge | acc_norm | 0.2432 | 0.0125 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | hellaswag | acc | 0.2911 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | hellaswag | acc_norm | 0.3219 | 0.0047 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | piqa | acc | 0.6202 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | piqa | acc_norm | 0.6148 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_easy | acc | 0.4777 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_easy | acc_norm | 0.4390 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_challenge | acc | 0.1945 | 0.0116 | N/A |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_challenge | acc_norm | 0.2474 | 0.0126 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | hellaswag | acc | 0.2959 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | hellaswag | acc_norm | 0.3166 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | piqa | acc | 0.6251 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | piqa | acc_norm | 0.6137 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_easy | acc | 0.4747 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_easy | acc_norm | 0.4251 | 0.0101 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_challenge | acc | 0.2090 | 0.0119 | N/A |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_challenge | acc_norm | 0.2457 | 0.0126 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | hellaswag | acc | 0.2951 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | hellaswag | acc_norm | 0.3155 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | piqa | acc | 0.6175 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | piqa | acc_norm | 0.6153 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_easy | acc | 0.4777 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_easy | acc_norm | 0.4293 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_challenge | acc | 0.2125 | 0.0120 | N/A |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_challenge | acc_norm | 0.2483 | 0.0126 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | hellaswag | acc | 0.2937 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | hellaswag | acc_norm | 0.3160 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | piqa | acc | 0.6240 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | piqa | acc_norm | 0.6143 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_easy | acc | 0.4844 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_easy | acc_norm | 0.4327 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_challenge | acc | 0.2005 | 0.0117 | N/A |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_challenge | acc_norm | 0.2602 | 0.0128 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | hellaswag | acc | 0.2932 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | hellaswag | acc_norm | 0.3118 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | piqa | acc | 0.6197 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | piqa | acc_norm | 0.6028 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_easy | acc | 0.4811 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_easy | acc_norm | 0.4306 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_challenge | acc | 0.1971 | 0.0116 | N/A |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_challenge | acc_norm | 0.2466 | 0.0126 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | hellaswag | acc | 0.2918 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | hellaswag | acc_norm | 0.3177 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | piqa | acc | 0.6110 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | piqa | acc_norm | 0.6083 | 0.0114 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_easy | acc | 0.4971 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_easy | acc_norm | 0.4524 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_challenge | acc | 0.2125 | 0.0120 | N/A |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_challenge | acc_norm | 0.2474 | 0.0126 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | hellaswag | acc | 0.2934 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | hellaswag | acc_norm | 0.3191 | 0.0047 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | piqa | acc | 0.6251 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | piqa | acc_norm | 0.6235 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_easy | acc | 0.4966 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_easy | acc_norm | 0.4474 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_challenge | acc | 0.2167 | 0.0120 | N/A |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_challenge | acc_norm | 0.2568 | 0.0128 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | hellaswag | acc | 0.2945 | 0.0045 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | hellaswag | acc_norm | 0.3219 | 0.0047 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | piqa | acc | 0.6453 | 0.0112 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | piqa | acc_norm | 0.6311 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_easy | acc | 0.5122 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_easy | acc_norm | 0.4516 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_challenge | acc | 0.2159 | 0.0120 | N/A |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_challenge | acc_norm | 0.2551 | 0.0127 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | hellaswag | acc | 0.2990 | 0.0046 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | hellaswag | acc_norm | 0.3297 | 0.0047 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | piqa | acc | 0.6398 | 0.0112 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | piqa | acc_norm | 0.6279 | 0.0113 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_easy | acc | 0.5088 | 0.0103 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_easy | acc_norm | 0.4545 | 0.0102 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_challenge | acc | 0.2201 | 0.0121 | N/A |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_challenge | acc_norm | 0.2568 | 0.0128 | N/A |
-
-### IT — scientific_full
-
-| Experiment | Task | Metric | Accuracy | Std. error | N examples |
-|---|---|---|---:|---:|---:|
-| exp00_base50b @ 0 CPT targets | hellaswag_ita | acc | 0.2699 | 0.0044 | 10042 |
-| exp00_base50b @ 0 CPT targets | hellaswag_ita | acc_norm | 0.2932 | 0.0045 | 10042 |
-| exp00_base50b @ 0 CPT targets | arc_easy_ita | acc | 0.2723 | 0.0091 | 2376 |
-| exp00_base50b @ 0 CPT targets | arc_easy_ita | acc_norm | 0.3005 | 0.0094 | 2376 |
-| exp00_base50b @ 0 CPT targets | arc_challenge_ita | acc | 0.1741 | 0.0111 | 1172 |
-| exp00_base50b @ 0 CPT targets | arc_challenge_ita | acc_norm | 0.2500 | 0.0127 | 1172 |
-| exp00_base50b @ 0 CPT targets | itabench_piqa_it-it | acc | 0.5108 | 0.0121 | 1713 |
-| exp00_base50b @ 0 CPT targets | itabench_piqa_it-it | acc_norm | 0.5301 | 0.0121 | 1713 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2594 | 0.0219 | 401 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2569 | 0.0218 | 401 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2718 | 0.0222 | 401 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2569 | 0.0218 | 401 |
-| exp00_base50b @ 0 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | hellaswag_ita | acc | 0.2804 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | hellaswag_ita | acc_norm | 0.3036 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_easy_ita | acc | 0.3266 | 0.0096 | 2376 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_easy_ita | acc_norm | 0.3249 | 0.0096 | 2376 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_challenge_ita | acc | 0.1741 | 0.0111 | 1172 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | arc_challenge_ita | acc_norm | 0.2491 | 0.0126 | 1172 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | itabench_piqa_it-it | acc | 0.5698 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5826 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2618 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2594 | 0.0219 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2544 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2544 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | hellaswag_ita | acc | 0.2842 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | hellaswag_ita | acc_norm | 0.3015 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_easy_ita | acc | 0.3405 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_easy_ita | acc_norm | 0.3359 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_challenge_ita | acc | 0.1877 | 0.0114 | 1172 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | arc_challenge_ita | acc_norm | 0.2543 | 0.0127 | 1172 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | itabench_piqa_it-it | acc | 0.5674 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5879 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2618 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2344 | 0.0212 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2294 | 0.0210 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2693 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | hellaswag_ita | acc | 0.2870 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | hellaswag_ita | acc_norm | 0.3084 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_easy_ita | acc | 0.3405 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_easy_ita | acc_norm | 0.3262 | 0.0096 | 2376 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_challenge_ita | acc | 0.2150 | 0.0120 | 1172 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | arc_challenge_ita | acc_norm | 0.2526 | 0.0127 | 1172 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | itabench_piqa_it-it | acc | 0.5686 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5768 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2643 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2618 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2643 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2643 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | hellaswag_ita | acc | 0.2854 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | hellaswag_ita | acc_norm | 0.3058 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_easy_ita | acc | 0.3586 | 0.0098 | 2376 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_easy_ita | acc_norm | 0.3409 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_challenge_ita | acc | 0.1997 | 0.0117 | 1172 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | arc_challenge_ita | acc_norm | 0.2517 | 0.0127 | 1172 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | itabench_piqa_it-it | acc | 0.5779 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5925 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2618 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2643 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2544 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | hellaswag_ita | acc | 0.2875 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | hellaswag_ita | acc_norm | 0.3085 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_easy_ita | acc | 0.3632 | 0.0099 | 2376 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_easy_ita | acc_norm | 0.3396 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_challenge_ita | acc | 0.1937 | 0.0115 | 1172 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | arc_challenge_ita | acc_norm | 0.2474 | 0.0126 | 1172 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | itabench_piqa_it-it | acc | 0.5727 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5879 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2693 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2544 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2768 | 0.0224 | 401 |
-| exp01_a_it100_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | hellaswag_ita | acc | 0.2876 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | hellaswag_ita | acc_norm | 0.3137 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_easy_ita | acc | 0.3670 | 0.0099 | 2376 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_easy_ita | acc_norm | 0.3451 | 0.0098 | 2376 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_challenge_ita | acc | 0.1741 | 0.0111 | 1172 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | arc_challenge_ita | acc_norm | 0.2398 | 0.0125 | 1172 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | itabench_piqa_it-it | acc | 0.5803 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5925 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2469 | 0.0216 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2519 | 0.0217 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2768 | 0.0224 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | hellaswag_ita | acc | 0.2874 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | hellaswag_ita | acc_norm | 0.3154 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_easy_ita | acc | 0.3464 | 0.0098 | 2376 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_easy_ita | acc_norm | 0.3346 | 0.0097 | 2376 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_challenge_ita | acc | 0.1928 | 0.0115 | 1172 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | arc_challenge_ita | acc_norm | 0.2415 | 0.0125 | 1172 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | itabench_piqa_it-it | acc | 0.5604 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5972 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2793 | 0.0224 | 401 |
-| exp01_a_it100_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | hellaswag_ita | acc | 0.2920 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | hellaswag_ita | acc_norm | 0.3193 | 0.0047 | 10042 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_easy_ita | acc | 0.3834 | 0.0100 | 2376 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_easy_ita | acc_norm | 0.3506 | 0.0098 | 2376 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_challenge_ita | acc | 0.1749 | 0.0111 | 1172 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | arc_challenge_ita | acc_norm | 0.2483 | 0.0126 | 1172 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | itabench_piqa_it-it | acc | 0.5733 | 0.0120 | 1713 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5902 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2693 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | hellaswag_ita | acc | 0.2929 | 0.0045 | 10042 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | hellaswag_ita | acc_norm | 0.3246 | 0.0047 | 10042 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_easy_ita | acc | 0.3796 | 0.0100 | 2376 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_easy_ita | acc_norm | 0.3603 | 0.0099 | 2376 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_challenge_ita | acc | 0.1724 | 0.0110 | 1172 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | arc_challenge_ita | acc_norm | 0.2466 | 0.0126 | 1172 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | itabench_piqa_it-it | acc | 0.5768 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5989 | 0.0118 | 1713 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2693 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2718 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp01_a_it100_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2768 | 0.0224 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | hellaswag_ita | acc | 0.2976 | 0.0046 | 10042 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | hellaswag_ita | acc_norm | 0.3282 | 0.0047 | 10042 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_easy_ita | acc | 0.3868 | 0.0100 | 2376 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_easy_ita | acc_norm | 0.3531 | 0.0098 | 2376 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_challenge_ita | acc | 0.1971 | 0.0116 | 1172 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | arc_challenge_ita | acc_norm | 0.2568 | 0.0128 | 1172 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | itabench_piqa_it-it | acc | 0.5791 | 0.0119 | 1713 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.6001 | 0.0118 | 1713 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2693 | 0.0222 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2643 | 0.0220 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2793 | 0.0224 | 401 |
-| exp01_a_it100_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | hellaswag_ita | acc | 0.2808 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | hellaswag_ita | acc_norm | 0.3017 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_easy_ita | acc | 0.3321 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_easy_ita | acc_norm | 0.3342 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_challenge_ita | acc | 0.1715 | 0.0110 | 1172 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | arc_challenge_ita | acc_norm | 0.2500 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | itabench_piqa_it-it | acc | 0.5569 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5552 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2618 | 0.0220 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2594 | 0.0219 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2768 | 0.0224 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 150000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2643 | 0.0220 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | hellaswag_ita | acc | 0.2813 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | hellaswag_ita | acc_norm | 0.3076 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_easy_ita | acc | 0.3468 | 0.0098 | 2376 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_easy_ita | acc_norm | 0.3316 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_challenge_ita | acc | 0.1715 | 0.0110 | 1172 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | arc_challenge_ita | acc_norm | 0.2415 | 0.0125 | 1172 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | itabench_piqa_it-it | acc | 0.5546 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5657 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2544 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 300000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2768 | 0.0224 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | hellaswag_ita | acc | 0.2859 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | hellaswag_ita | acc_norm | 0.3046 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_easy_ita | acc | 0.3422 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_easy_ita | acc_norm | 0.3401 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_challenge_ita | acc | 0.1869 | 0.0114 | 1172 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | arc_challenge_ita | acc_norm | 0.2509 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | itabench_piqa_it-it | acc | 0.5593 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5879 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 450000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | hellaswag_ita | acc | 0.2852 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | hellaswag_ita | acc_norm | 0.3115 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_easy_ita | acc | 0.3573 | 0.0098 | 2376 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_easy_ita | acc_norm | 0.3316 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_challenge_ita | acc | 0.1971 | 0.0116 | 1172 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | arc_challenge_ita | acc_norm | 0.2611 | 0.0128 | 1172 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | itabench_piqa_it-it | acc | 0.5674 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5844 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2494 | 0.0216 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2594 | 0.0219 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 600000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2643 | 0.0220 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | hellaswag_ita | acc | 0.2870 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | hellaswag_ita | acc_norm | 0.3134 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_easy_ita | acc | 0.3552 | 0.0098 | 2376 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_easy_ita | acc_norm | 0.3422 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_challenge_ita | acc | 0.1869 | 0.0114 | 1172 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | arc_challenge_ita | acc_norm | 0.2491 | 0.0126 | 1172 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | itabench_piqa_it-it | acc | 0.5657 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5855 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2519 | 0.0217 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 750000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2768 | 0.0224 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | hellaswag_ita | acc | 0.2899 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | hellaswag_ita | acc_norm | 0.3140 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_easy_ita | acc | 0.3628 | 0.0099 | 2376 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_easy_ita | acc_norm | 0.3434 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_challenge_ita | acc | 0.1945 | 0.0116 | 1172 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | arc_challenge_ita | acc_norm | 0.2534 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | itabench_piqa_it-it | acc | 0.5593 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5890 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2618 | 0.0220 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2369 | 0.0213 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 900000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | hellaswag_ita | acc | 0.2895 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | hellaswag_ita | acc_norm | 0.3121 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_easy_ita | acc | 0.3712 | 0.0099 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_easy_ita | acc_norm | 0.3434 | 0.0097 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_challenge_ita | acc | 0.1997 | 0.0117 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | arc_challenge_ita | acc_norm | 0.2551 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | itabench_piqa_it-it | acc | 0.5709 | 0.0120 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5937 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2643 | 0.0220 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1050000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | hellaswag_ita | acc | 0.2892 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | hellaswag_ita | acc_norm | 0.3181 | 0.0046 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_easy_ita | acc | 0.3687 | 0.0099 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_easy_ita | acc_norm | 0.3531 | 0.0098 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_challenge_ita | acc | 0.1962 | 0.0116 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | arc_challenge_ita | acc_norm | 0.2551 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | itabench_piqa_it-it | acc | 0.5773 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.5972 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2668 | 0.0221 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 1200000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | hellaswag_ita | acc | 0.2910 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | hellaswag_ita | acc_norm | 0.3209 | 0.0047 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_easy_ita | acc | 0.3809 | 0.0100 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_easy_ita | acc_norm | 0.3548 | 0.0098 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_challenge_ita | acc | 0.1945 | 0.0116 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | arc_challenge_ita | acc_norm | 0.2585 | 0.0128 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | itabench_piqa_it-it | acc | 0.5797 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.6071 | 0.0118 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2768 | 0.0224 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2594 | 0.0219 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2768 | 0.0224 | 401 |
-| exp02_b_it75_en25_s1337 @ 1350000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | hellaswag_ita | acc | 0.2938 | 0.0045 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | hellaswag_ita | acc_norm | 0.3256 | 0.0047 | 10042 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_easy_ita | acc | 0.3855 | 0.0100 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_easy_ita | acc_norm | 0.3603 | 0.0099 | 2376 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_challenge_ita | acc | 0.1911 | 0.0115 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | arc_challenge_ita | acc_norm | 0.2517 | 0.0127 | 1172 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | itabench_piqa_it-it | acc | 0.5832 | 0.0119 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | itabench_piqa_it-it | acc_norm | 0.6007 | 0.0118 | 1713 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-1 | acc | 0.2693 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-2 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-3 | acc | 0.2718 | 0.0222 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-4 | acc | 0.2569 | 0.0218 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-5 | acc | 0.2743 | 0.0223 | 401 |
-| exp02_b_it75_en25_s1337 @ 1500000000 CPT targets | evalita-mp_faq_prompt-6 | acc | 0.2718 | 0.0222 | 401 |
-
+| Benchmark | Original | A | B | C |
+|---|---:|---:|---:|---:|
+| HellaSwag EN (acc_norm) | 0.392 | 0.277 | 0.330 | 0.364 |
+| PIQA EN (acc) | 0.680 | 0.561 | 0.640 | 0.662 |
+| ARC-Easy EN (acc) | 0.584 | 0.319 | 0.509 | 0.538 |
+| ARC-Challenge EN (acc_norm) | 0.276 | 0.227 | 0.257 | 0.270 |
+| HellaSwag IT (acc_norm) | 0.293 | 0.328 | 0.326 | 0.300 |
+| PIQA IT (acc) | 0.511 | 0.579 | 0.583 | 0.541 |
+| ARC-Easy IT (acc) | 0.272 | 0.387 | 0.386 | 0.308 |
+| ARC-Challenge IT (acc_norm) | 0.250 | 0.257 | 0.252 | 0.243 |
+| FAQ IT, mean of six prompts (acc) | 0.260 | 0.268 | 0.269 | 0.263 |
 
 ## Evaluation execution status
 
-| Experiment | Run | Status | Kind | EN coverage | IT coverage | EN targets | IT targets | Reason |
-|---|---|---|---|---|---|---:|---:|---|
-| exp00_base50b | evaluation_eval_baseline_59046646c78e4d3baebd4237e48328b9 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| pilot_it100_s1337 | evaluation_eval_pilot_564f21ac2e9845488b1dcb3339812b45 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_1050000000_009dcaa953b6431b85279a870387fecf | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_1200000000_17e330ef4f1e4fbd82ebcd8cda2dcb38 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_1350000000_0f578b3a13194719a956af107a99468d | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_1500000000_2125cff2cca540ffb1ee60331b69f668 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_150000000_312ef71c5ab14019803a2cd08331c26c | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_300000000_a3d1b5af6ade4f01b9fef6793827541b | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_450000000_f1f6ec26caa64015bbd8de923ade3497 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_600000000_1d132f536be24aca9127317cde0f275c | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_750000000_fcbf2342fae64ffc8480e2496a049304 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp01_a_it100_s1337 | evaluation_eval_run_a_900000000_6e36a031dd3d4f6ba45c0765fe739ffd | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_1050000000_63c3b32cd13c4f1f886750114f2fb361 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_1200000000_cf59c63e448140f7868b512e5eda0fd2 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_1350000000_b694dbce8f914f02b853533bf090d888 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_1500000000_8e63a4ff952045eebab5ed0d4c148154 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_150000000_e83d823af0d8425e8f78269ce372ed05 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_300000000_253c818faca8423bb6a56d20750c53ea | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_450000000_799304b418714390a9645069a5ca2fba | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_600000000_428afb30542b4aceadd3aabf1c724e82 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_750000000_a5265b527cf64f669923f0feb2e6b288 | completed | scientific_full | full | full | 262144 | 2000000 | — |
-| exp02_b_it75_en25_s1337 | evaluation_eval_run_b_900000000_c09da4ca7758433c8204911ad4f07d5b | completed | scientific_full | full | full | 262144 | 2000000 | — |
-|  | evaluation_test_baseline_89c64fec7f544021a18257287e61bcfb | completed | italian_test_only | unknown | full | N/A | 5000000 | — |
-|  | evaluation_test_run_a_23eb8be77f454665ba7ebe02469bd5b2 | completed | italian_test_only | unknown | full | N/A | 5000000 | — |
-|  | evaluation_test_run_b_3fac313a11ca46fba4ceefa5e4f010cb | completed | italian_test_only | unknown | full | N/A | 5000000 | — |
-
+All 22 benchmark evaluations (original, pilot and ten checkpoints each for A and B) and the three reserved-test evaluations completed with full coverage: [tables/evaluation_status.csv](tables/evaluation_status.csv).
 
 ## Tokenizer statistics
 
@@ -643,229 +113,106 @@ Italian dev and English frozen reference only.
 | Fraction over 2048 tokens | 0.1235 | 0.0692 |
 | Round-trip failures | 0 | 0 |
 
-### Document length distribution
+## Data and resources
 
-| Statistic | IT dev | EN reference |
-|---|---:|---:|
-| mean | 1074.9393 | 860.0775 |
-| median | 495.0000 | 451 |
-| p90 | 2344.2000 | 1605.6000 |
-| p99 | 9747.3700 | 7785.6000 |
-| max | 35840 | 43120 |
+The statistics above use every document of the Italian dev split and of the English frozen reference, with the original course tokenizer. Corpus sources and screening are summarised under Recorded experiment evidence.
 
-### Word segmentation
+| Configuration | Consumed targets | IT dev CE | IT test CE | EN CE | FAQ mean | Peak VRAM (GiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| Original | 0 | 4.1749 | 4.1600 | 2.7995 | 0.260 | n/a |
+| A: IT 100% | 1,500,000,000 | 1.8422 | 1.8536 | 4.3196 | 0.268 | 19.2 |
+| B: IT 75% / EN 25% | 1,500,000,000 | 1.8776 | 1.8882 | 3.0903 | 0.269 | 19.2 |
 
-| Metric | IT dev | EN reference |
-|---|---:|---:|
-| Words | 851155 | 3722875 |
-| One token | 0.3270 | 0.5646 |
-| Two tokens | 0.2302 | 0.2652 |
-| Three or more tokens | 0.4428 | 0.1702 |
+Both runs continue from the original checkpoint, which inherits 49,999,872,000 pretraining targets.
 
+## Post-hoc analysis: MultiBLiMP-ita
 
-Word fertility uses whitespace-delimited words tokenized individually without special tokens.
-The byte-fallback share is not applicable to the original ByteLevel BPE tokenizer because explicit byte fallback is disabled.
+Added after the A/B results showed the native FAQ benchmark at chance for every model (see the failure case below). MultiBLiMP 1.0 (Jumelet et al., TACL 2026) compares grammatical and ungrammatical minimal pairs by log-probability, so it needs no prompt format; chance is 0.5 and the Italian set has 2,999 pairs. It is descriptive and does not change the primary criteria. Setup, curves and raw outputs: [post_hoc/multiblimp_ita/](post_hoc/multiblimp_ita/).
 
+| Model | 150M | 300M | 450M | 600M | 750M | 900M | 1050M | 1200M | 1350M | 1500M |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: IT 100% | 0.9090 | 0.9213 | 0.9343 | 0.9350 | 0.9330 | 0.9430 | 0.9426 | 0.9450 | 0.9507 | 0.9530 |
+| B: IT 75% / EN 25% | 0.8876 | 0.9170 | 0.9240 | 0.9230 | 0.9306 | 0.9316 | 0.9326 | 0.9423 | 0.9496 | 0.9517 |
+| C: LoRA on B's configuration (exploratory) | 0.8226 | 0.8483 | 0.8620 | 0.8663 | 0.8736 | 0.8633 | 0.8693 | 0.8866 | 0.8880 | 0.8896 |
 
-## Data and tokenizer provenance
+Accuracy by CPT targets. The original model scores 0.572; standard errors are below 0.01.
 
-| Property | IT dev | EN reference |
-|---|---|---|
-| Raw document source | /workspace/FDS_PROJ_F/runs/track_f/corpus/it/raw/dev.jsonl.gz | /workspace/FDS_PROJ_F/runs/track_f/corpus/en/reference/reference.jsonl.gz |
-| Raw SHA-256 | 5fa740affff3301700462db80ae2b3870e262cdc7d2d9216ea7f9047dba0d431 | c4698b8f41ef5e936a003a1853efb50510984689671f3401cae94c01315e42fa |
-| Tokenizer | /workspace/FDS_PROJ_F/baselines/validation/tokenizer.json | /workspace/FDS_PROJ_F/baselines/validation/tokenizer.json |
-| Tokenizer SHA-256 | 78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272 | 78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272 |
+## Exploratory Run C: LoRA on Run B's configuration
 
-### Sampling policy
+Motivation: A forgets English heavily and B's replay reduces but does not remove the forgetting, consistent with Ibrahim et al. 2024 (TMLR, arXiv:2403.08763). Biderman et al. 2024 ("LoRA Learns Less and Forgets Less", TMLR) report that in continued pretraining LoRA learns the new domain less than full training but better preserves the source domain. Run C tests whether this holds here.
 
-- it_dev: all documents in the saved raw split; no subsampling.
-- en_reference: all documents in the saved raw split; no subsampling.
+- **Same as B:** data and mixture, 1.5B targets, seed, schedule and Muon learning rate (8e-4).
+- **Different from B:** the base model is frozen and only LoRA adapters train (Hu et al. 2021): rank 64, alpha 128, on the attention and MLP projections of every block.
+- **Parameters:** 11.5M trainable, 158.0M in total during training (inside the ±10% size band), 146.5M after merging the adapters.
+- **Checks:** a 20M-target pilot passed resume, finite-loss, Italian-improvement and merge-equivalence checks before the full run.
 
+| Model | IT dev CE | EN CE | IT test CE | MultiBLiMP-ita |
+|---|---:|---:|---:|---:|
+| Original 50B | 4.1749 | 2.7995 | 4.1600 | 0.5722 |
+| A: IT 100%, full | 1.8422 | 4.3196 | 1.8536 | 0.9530 |
+| B: IT 75% / EN 25%, full | 1.8776 | 3.0903 | 1.8882 | 0.9517 |
+| C: as B, LoRA r64 | 2.2397 | 2.9553 | 2.2443 | 0.8896 |
 
-### Training and resource measurements
-
-| Configuration | Total / trainable params | Consumed tokens | Fixed CE (EN) | Target reached? | Time to target | GPU-hours | Peak VRAM allocated / reserved GiB | IT test CE | IT dev CE | FAQ mean (six) |
-|---|---:|---:|---:|---|---|---:|---|---:|---:|---:|
-| Control (original) | 146496016 / 146496016 | 0 | 2.7994849 | n/a: reference | n/a: Track F | 0.13814043 | not recorded / not recorded | 4.1599576 | 4.1749144 | 0.25976725 |
-| Candidate (A) | 146496016 / 146496016 | 1500000000 | 4.3196303 | yes | n/a: Track F | 7.0929895 | 19.247762 / 19.505859 | 1.8535919 | 1.8421693 | 0.2680798 |
-| Ablation (B) | 146496016 / 146496016 | 1500000000 | 3.0902698 | yes | n/a: Track F | 7.1191626 | 19.247762 / 19.505859 | 1.8882326 | 1.8775733 | 0.26932668 |
-
-Consumed tokens include additional CPT targets plus replay exposures; logical checkpoint positions and replay are also saved separately. Inherited pretraining is 49,999,872,000 targets.
-GPU-hours include configuration resolution and every training and evaluation attempt attributable to that row, including failures and final test. Preparation, pilot, shared demo and packaging remain in the all-attempt ledger total, not arbitrarily split between rows.
-Peak VRAM is the observed training peak, including setup; evaluation allocator peaks and the original model peak are not recorded. Missing costs remain unknown. A uses the Italian criterion; B uses the joint replay criterion.
+Benchmarks for C are in the Benchmark results table above. Curves, tables and the Run C report: [extra/run_c_lora/](extra/run_c_lora/).
 
 ## Interpretation
 
-To be completed after reviewing the actual results, including Italian adaptation and English retention.
+Single seed 1337, so every statement below is preliminary. Benchmark differences within about two standard errors are treated as noise.
+
+**Primary criteria.** Both prespecified comparisons hold. A improves the reserved Italian test CE from 4.160 to 1.854. Replay is useful: B's English CE increase (+0.291) is far smaller than A's (+1.520), and B still improves the Italian test CE to 1.888. Replay costs little Italian at this budget: +0.035 nats on the test set for 25% fewer Italian targets.
+
+**Italian adaptation.** Italian CE falls by about 2.3 nats for both full runs, most of it in the first 150M targets, with a further drop during the cooldown (A's dev CE 1.97 → 1.84 after 1050M). The translated benchmarks improve less than the CE suggests: HellaSwag-it +3.5 / +3.2 points (A / B), PIQA-it +6.8 / +7.2, ARC-Easy-it +11.5 / +11.3, while ARC-Challenge-it stays at chance. MultiBLiMP-ita shows the clearest change: minimal-pair accuracy goes from 0.57 to 0.89–0.91 after only 150M targets and to 0.95 at the end, so the model acquires Italian morphosyntax early. Greedy demonstrations agree: the original drifts into English or Spanish or repeats the prompt, while every adapted model writes fluent, grammatical Italian.
+
+**English forgetting.** Forgetting happens almost entirely at the start, when the learning rate is re-warmed to its peak: at 150M targets the English CE is already 4.42 for A (+1.62) and 3.31 for B (+0.51). It then plateaus and partly recovers during the cooldown (A 4.69 → 4.32, B 3.28 → 3.09). On the original English benchmarks A loses 11.5 points on HellaSwag, 11.8 on PIQA and 26.5 on ARC-Easy; B loses 6.3, 4.0 and 7.5. This matches the continued-pretraining picture in Ibrahim et al. 2024 (arXiv:2403.08763): re-warming causes early forgetting and replay of the original distribution reduces it without removing it. Knowledge transfer across languages is partial: A scores higher on ARC-Easy in Italian (0.387) than in English (0.319) but stays far below the original model in English (0.584).
+
+**Run C (exploratory).** LoRA gives a different point on the trade-off between Italian gain and English forgetting, as Biderman et al. 2024 report for continued pretraining: C obtains 84% of B's Italian test-CE gain (−1.916 against −2.272) with 54% of B's English CE increase (+0.156 against +0.291), and its English CE stays almost flat after 150M targets. At similar Italian dev CE, C keeps much more English than B: B at 150M targets has IT dev CE 2.213 and EN CE 3.310, while C at 1.5B has 2.240 and 2.955. On the benchmarks the Italian cost is larger than the CE suggests: C gains only 0.7 points on HellaSwag-it, 3.0 on PIQA-it and 3.6 on ARC-Easy-it, and reaches 0.890 on MultiBLiMP-ita against 0.952 for B, while its English losses stay small (HellaSwag −2.8, PIQA −1.7, ARC-Easy −4.6 points). These observations are limited to one learning rate, one rank and one seed.
+
+**Failure case: the native FAQ benchmark does not detect adaptation.** Evalita-LLM FAQ (Magnini et al. 2025, arXiv:2502.02289) is the only native Italian task in the suite, and every model scores at chance: the six-prompt mean is 0.260 for the original and 0.268 / 0.269 / 0.263 for A / B / C, within one standard error (about 0.022 per prompt). A post-hoc look at the saved samples of the original and of A explains why. In the four text-answer prompts the official unnormalised `acc` favours the shortest option, which the models choose in 87–92% of questions; always choosing the shortest option scores 0.247. In the two letter prompts the models answer "A" almost always, so the score equals the share of questions whose correct answer is A (0.257). Length-normalised scoring would give 36–44%, but this is a diagnostic only: the protocol fixes the official metric and it is not substituted. The result is plausible at this scale, since Evalita-LLM reports averages of 28.8–50.6% over the six prompts for 7–9B models. At 146M parameters the official FAQ formulation measures answer-length and answer-position biases rather than Italian ability, which motivated the post-hoc MultiBLiMP-ita evaluation. A second, smaller failure is visible in the fixed greedy demonstrations: all models fall into repetition loops within 96 tokens and state wrong facts (A: water becomes gas "quando si raffredda"), so fluency improves without reliable content.
+
+**Next experiment.** Tune the learning rate for the LoRA adapters before drawing conclusions about LoRA. Qu, Huang and Horváth (ICML 2026, arXiv:2605.10468) show that LoRA trained with Muon works but needs its own learning rate, and Liu, Wang and Zhang 2026 (arXiv:2605.06654) show that single-learning-rate comparisons between LoRA and full training can reverse. A short sweep of the adapter learning rate on 150M-target pilots, followed by one full run at the best value, would separate a learning-rate effect from a capacity limit. With more budget, repeating A and B with seeds 1338 and 1339 would turn the A/B comparison from a single-seed observation into an estimate with spread.
 
 ## Cost and limitations
 
 EN frozen L2 is the public development set. The Italian test is a document-disjoint split reserved by the team and evaluated only in the final stage, once per original/final A/final B checkpoint, without tuning on its results. No instructor-held-out test set was supplied; conclusions are labelled development-set results.
 
-Known all-attempt allocated GPU-hours: 16.541931; unknown-cost attempts: ['e319f1530b36492c91a395b59f255467'].
-Process-level wall time below includes attributable training/evaluation attempts; loop-boundary gaps are separate diagnostics and are not added as GPU compute.
+**Compute.** All attempts, including the failed preparation attempt, the pilots, the post-hoc evaluation and Run C, used 23.43 allocated GPU-hours on one RTX 3090 (ledger: [extra/run_c_lora/ledger.csv](extra/run_c_lora/ledger.csv)).
 
-| Run | Process wall seconds | Gap seconds | Unknown gaps |
-|---|---:|---:|---:|
-| Control (original) | 497.3055376059492 | 0 | 0 |
-| Candidate (A) | 25534.762376362807 | 0 | 0 |
-| Ablation (B) | 25628.985245507094 | 0 | 0 |
+**Additional limitations.**
 
-A gap includes downtime and any setup before the next training-loop start. An abrupt kill without a segment_end leaves the gap unknown. See resource_results.json and raw segment records.
-Single seed: preliminary. Interpret effect sizes and representative failures, retain failed attempts, and propose the next experiment. Benchmark scores are secondary.
+- MultiBLiMP-ita is post hoc; Run C is exploratory, with one seed, one learning rate and one rank.
+- Run C's raw evaluation files were lost with the compute instance; its scores come from the saved summary and tables ([details](../../docs/TRACK_F_EVIDENCE_AVAILABILITY.md)).
+- Intermediate checkpoints and prepared token files were not kept; their hashes and scores are in this folder.
+- 32 Italian benchmark requests exceed the 2048-token context and are truncated, identically for every model.
 
 ## Artifact index and references
 
-- CE/PPL CSV: /workspace/FDS_PROJ_F/results/track_f/loss_comparison.csv
-- Benchmark CSV: /workspace/FDS_PROJ_F/results/track_f/tables/benchmark_metrics.csv
-- Tokenizer statistics: /workspace/FDS_PROJ_F/runs/track_f/attempts/tokenizer_ed4f3207112b4c5997bc88633f63535e/tokenizer/tokenizer_stats.json
-- Evaluation protocol: experiments/evaluate/configs/evaluation_protocol.json
+Paths are relative to `results/track_f/`; `/workspace/FDS_PROJ_F/...` paths refer to the training machine.
 
-Checkpoint hashes/loading: checkpoints.md; raw logs/configurations: ledger.csv and the work directory; data provenance: tables/corpus_evidence.json.
+- CE/PPL CSV: [loss_comparison.csv](loss_comparison.csv)
+- Benchmark CSV: [tables/benchmark_metrics.csv](tables/benchmark_metrics.csv); FAQ by prompt: [tables/faq_by_checkpoint.csv](tables/faq_by_checkpoint.csv)
+- Reserved Italian test: [tables/italian_test.json](tables/italian_test.json)
+- Training curves and objectives: [tables/training_curves.csv](tables/training_curves.csv), [tables/training_objectives.csv](tables/training_objectives.csv), [plots/](plots/)
+- Corpus, filtering and tokenizer evidence: [tables/corpus_evidence.json](tables/corpus_evidence.json); tokenizer statistics in `track_f_results.tar` at `runs/track_f/attempts/tokenizer_ed4f3207112b4c5997bc88633f63535e/tokenizer/tokenizer_stats.json`
+- Evaluation protocol: `experiments/evaluate/configs/evaluation_protocol.json` (repository root)
+- Attempt ledger: [ledger.csv](ledger.csv) (A/B workflow) and [extra/run_c_lora/ledger.csv](extra/run_c_lora/ledger.csv) (final, all workflows)
+- Post-hoc MultiBLiMP-ita: [post_hoc/multiblimp_ita/](post_hoc/multiblimp_ita/); exploratory Run C: [extra/run_c_lora/](extra/run_c_lora/)
+- Model weights: GitHub release `track-f-v1` (final checkpoints of A, B and C, plus the C adapters, with their SHA256 sums). All runs start from the course checkpoint `miniple-50b.pt` (v1.1.0, SHA256 `957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898`). Loading: [checkpoints.md](checkpoints.md); generation: the commands in Reproduction.
+- Raw logs and evaluation outputs: `track_f_results.tar` and `track_f_run_c.tar`, kept outside Git.
 
 
 ## Recorded experiment evidence
 
-Single seed 1337: preliminary descriptive results.
-For declared methods, reproduction commands and interpretation requirements see [proposal](PROPOSAL.md) and docs/TRACK_F_RUNBOOK.md.
-Both CPT runs independently start from the original 50B checkpoint; inherited targets: 49,999,872,000.
-Total = trainable = deployed parameters: 146,496,016; auxiliary parameters: 0.
-Active unique scalars per full-vocabulary forward token: 108,748,432, counting the dense tied head in full and one PLE row (total − 37,748,736 + 1,152). All PLE rows still count toward total size and VRAM.
-
-### Cost accounting
-
-Recorded allocated-GPU hours across ledger attempts: 16.541931.
-Attempts with unknown duration: ['e319f1530b36492c91a395b59f255467'].
-Allocation time includes CPU preparation while the GPU is reserved; it is not GPU kernel time. Training-loop segment durations below are diagnostics, already contained in process-level ledger costs.
-
-| Run | CPT targets | Replayed targets | Replayed updates | Loop seconds | Peak allocated GiB | Peak reserved GiB |
-|---|---:|---:|---:|---:|---:|---:|
-| run_a | 1500000000 | 0 | 0 | 21249.189 | 19.247762203216553 | 19.505859375 |
-| run_b | 1500000000 | 0 | 0 | 21415.447 | 19.247762203216553 | 19.505859375 |
-
-Environment and segment details: [training evidence](tables/training_evidence.json).
-Open segments carry incomplete timing; see the ledger and raw logs.
-
 ### Corpus and filtering
 
-#### IT
+| | Italian | English replay |
+|---|---|---|
+| Source | FineWeb2-HQ `ita_Latn`, revision `c0c06e9` | Ultra-FineWeb L2, revision `02c8564` |
+| Splits (targets) | train 1.5B, dev 2M, test 5M, document-disjoint | train 375M |
+| Near duplicates of held-out text (MinHash, word 5-grams, Jaccard ≥ 0.8) | 18 of 1,302,185 train documents removed | 694 of 446,201 train documents removed |
+| Benchmark overlap (13-word sequences) | all four Italian benchmarks and the six FAQ prompts screened | not applied |
+| Exact overlap between splits | none | none |
 
-```json
-{
-  "source": {
-    "id": "epfml/FineWeb2-HQ",
-    "config": "ita_Latn",
-    "revision": "c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
-    "source_split": "train",
-    "text_field": "text"
-  },
-  "requested_targets": {
-    "dev": 2000000,
-    "test": 5000000,
-    "train": 1500000000
-  },
-  "screening": {
-    "status": "passed",
-    "near_duplicate": {
-      "method": "minhash_lsh_word5",
-      "num_perm": 128,
-      "bands": 16,
-      "rows": 8,
-      "threshold": 0.8,
-      "seed": 1337,
-      "heldout_documents_indexed": 6412
-    },
-    "train_documents_checked": 1302185,
-    "train_documents_excluded": 18,
-    "benchmark": {
-      "enabled": true,
-      "method": "word_13gram_blake2b64",
-      "ngram_words": 13,
-      "texts_by_task": {
-        "hellaswag_ita": 50210,
-        "arc_easy_ita": 11877,
-        "arc_challenge_ita": 5859,
-        "itabench_piqa_it-it": 5139,
-        "evalita-mp_faq_prompt-1": 2005,
-        "evalita-mp_faq_prompt-2": 2005,
-        "evalita-mp_faq_prompt-3": 2005,
-        "evalita-mp_faq_prompt-4": 2005,
-        "evalita-mp_faq_prompt-5": 2005,
-        "evalita-mp_faq_prompt-6": 2005
-      }
-    }
-  },
-  "exact_overlap": {
-    "method": "exact_utf8_sha256",
-    "status": "passed",
-    "scan_complete": true,
-    "documents_checked": {
-      "dev": 1862,
-      "test": 4550,
-      "train": 1302167
-    },
-    "within_split_repeats": {
-      "dev": 0,
-      "test": 0,
-      "train": 5
-    },
-    "first_overlap": null
-  }
-}
-```
-
-#### EN
-
-```json
-{
-  "source": {
-    "id": "openbmb/Ultra-FineWeb",
-    "revision": "02c85641e3d19a854be2e09139c25adaa9518063",
-    "source_split": "en",
-    "text_field": "content",
-    "component": "L2"
-  },
-  "requested_targets": {
-    "train": 375000000
-  },
-  "screening": {
-    "status": "passed",
-    "near_duplicate": {
-      "method": "minhash_lsh_word5",
-      "num_perm": 128,
-      "bands": 16,
-      "rows": 8,
-      "threshold": 0.8,
-      "seed": 1337,
-      "heldout_documents_indexed": 5809
-    },
-    "train_documents_checked": 446201,
-    "train_documents_excluded": 694,
-    "benchmark": {
-      "enabled": false,
-      "method": "word_13gram_blake2b64",
-      "ngram_words": 13,
-      "texts_by_task": {}
-    }
-  },
-  "exact_overlap": {
-    "method": "exact_utf8_sha256",
-    "status": "passed",
-    "scan_complete": true,
-    "documents_checked": {
-      "reference": 5809,
-      "train": 445507
-    },
-    "within_split_repeats": {
-      "reference": 5,
-      "train": 2624
-    },
-    "first_overlap": null
-  }
-}
-```
-
-Run A: 1,500,000,000 IT targets. Run B: 1,125,000,000 IT + 375,000,000 EN targets.
+Run A uses 1.5B Italian targets; Run B uses 1.125B Italian and 375M English targets. Full manifests: [tables/corpus_evidence.json](tables/corpus_evidence.json).
 
 ### Reserved Italian test (separate from dev)
 
@@ -875,10 +222,9 @@ Run A: 1,500,000,000 IT targets. Run B: 1,125,000,000 IT + 375,000,000 EN target
 | run_a | 1.853592 | 6.382705 | 5000000 |
 | run_b | 1.888233 | 6.607680 | 5000000 |
 
-### Monitoring coverage and configured schedule
+### Monitoring coverage
 
-- run_a (exp01_a_it100_s1337): complete_observations; observations through 1,500,000,000 / 1,500,000,000 CPT targets; logged training reached 1,500,000,000. Missing due monitors: none. Warmup ends at 5,000,000; cooldown starts at 1,050,000,000. Configured peaks: AdamW 0.0006, Muon 0.0008.
-- run_b (exp02_b_it75_en25_s1337): complete_observations; observations through 1,500,000,000 / 1,500,000,000 CPT targets; logged training reached 1,500,000,000. Missing due monitors: none. Warmup ends at 5,000,000; cooldown starts at 1,050,000,000. Configured peaks: AdamW 0.0006, Muon 0.0008.
+Both runs have complete monitoring (Italian dev and English CE every 50M targets) up to 1.5B targets.
 
 ### Validation and training objectives
 
@@ -948,36 +294,21 @@ The painting is a representation of the magic of the Italian countryside
  erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il tren
 ```
 
-Failure case and interpretation: **requires human review of these saved outputs**. Select a meaningful failure, explain it, and propose the next experiment; numerical criteria below remain preliminary.
+Failure case and interpretation: see [Interpretation](#interpretation). Numerical criteria remain preliminary.
 
 ### Evalita-LLM FAQ by checkpoint and answer format
 
 Prompts 1, 2, 5, 6 score complete text answers (cloze/text-answer group); prompts 3, 4 score answer letters. All original prompts are unchanged. The overall mean weights each of the six prompts equally, not each group equally. These are correlated prompt variants on the same examples, not independent samples.
 
-| Experiment / hash | P1 | P2 | P3 | P4 | P5 | P6 | All six | Text answers | Letters |
+| Model (final checkpoint) | P1 | P2 | P3 | P4 | P5 | P6 | All six | Text answers | Letters |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| exp00_base50b [957249a427b3] | 0.259352 | 0.256858 | 0.271820 | 0.256858 | 0.256858 | 0.256858 | 0.259767 | 0.257481 | 0.264339 |
-| exp01_a_it100_s1337 [7f553fed049c] | 0.261845 | 0.259352 | 0.274314 | 0.266833 | 0.254364 | 0.254364 | 0.261845 | 0.257481 | 0.270574 |
-| exp01_a_it100_s1337 [39cfd3926734] | 0.261845 | 0.256858 | 0.234414 | 0.229426 | 0.266833 | 0.269327 | 0.253117 | 0.263716 | 0.231920 |
-| exp01_a_it100_s1337 [79bed6e4908b] | 0.264339 | 0.261845 | 0.264339 | 0.256858 | 0.264339 | 0.266833 | 0.263092 | 0.264339 | 0.260599 |
-| exp01_a_it100_s1337 [eb304933b408] | 0.266833 | 0.261845 | 0.264339 | 0.254364 | 0.266833 | 0.266833 | 0.263508 | 0.265586 | 0.259352 |
-| exp01_a_it100_s1337 [5b298b139c1e] | 0.266833 | 0.269327 | 0.256858 | 0.254364 | 0.276808 | 0.271820 | 0.266002 | 0.271197 | 0.255611 |
-| exp01_a_it100_s1337 [18e0aa0cc93f] | 0.271820 | 0.271820 | 0.246883 | 0.251870 | 0.274314 | 0.276808 | 0.265586 | 0.273691 | 0.249377 |
-| exp01_a_it100_s1337 [d33a3069f696] | 0.271820 | 0.274314 | 0.259352 | 0.256858 | 0.279302 | 0.274314 | 0.269327 | 0.274938 | 0.258105 |
-| exp01_a_it100_s1337 [fb44f9186dd8] | 0.271820 | 0.269327 | 0.259352 | 0.256858 | 0.274314 | 0.271820 | 0.267249 | 0.271820 | 0.258105 |
-| exp01_a_it100_s1337 [cb11d2378506] | 0.269327 | 0.271820 | 0.259352 | 0.256858 | 0.274314 | 0.276808 | 0.268080 | 0.273067 | 0.258105 |
-| exp01_a_it100_s1337 [547a19b349ca] | 0.266833 | 0.269327 | 0.264339 | 0.256858 | 0.279302 | 0.271820 | 0.268080 | 0.271820 | 0.260599 |
-| exp02_b_it75_en25_s1337 [67ed8d394f76] | 0.261845 | 0.259352 | 0.276808 | 0.274314 | 0.271820 | 0.264339 | 0.268080 | 0.264339 | 0.275561 |
-| exp02_b_it75_en25_s1337 [a60aed9808b6] | 0.269327 | 0.266833 | 0.259352 | 0.254364 | 0.274314 | 0.276808 | 0.266833 | 0.271820 | 0.256858 |
-| exp02_b_it75_en25_s1337 [2790946a3c08] | 0.274314 | 0.269327 | 0.256858 | 0.256858 | 0.274314 | 0.274314 | 0.267664 | 0.273067 | 0.256858 |
-| exp02_b_it75_en25_s1337 [7d033c05986d] | 0.269327 | 0.266833 | 0.249377 | 0.259352 | 0.271820 | 0.264339 | 0.263508 | 0.268080 | 0.254364 |
-| exp02_b_it75_en25_s1337 [38c2d357118a] | 0.266833 | 0.274314 | 0.269327 | 0.251870 | 0.266833 | 0.276808 | 0.267664 | 0.271197 | 0.260599 |
-| exp02_b_it75_en25_s1337 [42498e5a8c63] | 0.266833 | 0.271820 | 0.261845 | 0.236908 | 0.269327 | 0.269327 | 0.262677 | 0.269327 | 0.249377 |
-| exp02_b_it75_en25_s1337 [c1312a2ddf0b] | 0.269327 | 0.264339 | 0.259352 | 0.256858 | 0.269327 | 0.269327 | 0.264755 | 0.268080 | 0.258105 |
-| exp02_b_it75_en25_s1337 [828260d49be8] | 0.266833 | 0.271820 | 0.256858 | 0.256858 | 0.274314 | 0.274314 | 0.266833 | 0.271820 | 0.256858 |
-| exp02_b_it75_en25_s1337 [38c65e42ad61] | 0.276808 | 0.269327 | 0.259352 | 0.256858 | 0.276808 | 0.274314 | 0.268911 | 0.274314 | 0.258105 |
-| exp02_b_it75_en25_s1337 [c6d80c91e629] | 0.269327 | 0.271820 | 0.271820 | 0.256858 | 0.274314 | 0.271820 | 0.269327 | 0.271820 | 0.264339 |
+| Original | 0.259 | 0.257 | 0.272 | 0.257 | 0.257 | 0.257 | 0.260 | 0.257 | 0.264 |
+| A | 0.267 | 0.269 | 0.264 | 0.257 | 0.279 | 0.272 | 0.268 | 0.272 | 0.261 |
+| B | 0.269 | 0.272 | 0.272 | 0.257 | 0.274 | 0.272 | 0.269 | 0.272 | 0.264 |
+| C (exploratory) | 0.269 | 0.274 | 0.247 | 0.244 | 0.274 | 0.269 | 0.263 | 0.272 | 0.246 |
+
+Every checkpoint: [tables/faq_by_checkpoint.csv](tables/faq_by_checkpoint.csv).
 
 <!-- final-ledger -->
 
-Final ledger snapshot: 16.551989 known allocated GPU-hours; unknown-cost attempts: none. The final ledger supersedes earlier snapshot totals above. Archive finalization overhead is outside the package-job timer.
+Final ledger snapshot of the A/B workflow: 16.551989 allocated GPU-hours; unknown-cost attempts: none. The total including the later additions is in Cost and limitations.
