@@ -1,0 +1,121 @@
+{
+  "analysis": "exploratory_declared_before_run",
+  "declaration": "docs/TRACK_F_RUN_C_LORA.md",
+  "source_run": "run_b",
+  "experiment_ids": {
+    "baseline": "exp00_base50b",
+    "run_a": "exp01_a_it100_s1337",
+    "run_b": "exp02_b_it75_en25_s1337",
+    "pilot": "pilot_it100_s1337",
+    "pilot_c": "pilot_c_lora_r64_it75_en25_s1337",
+    "run_c": "exp03_c_lora_r64_it75_en25_s1337"
+  },
+  "final": {
+    "baseline": {
+      "it_dev_ce": 4.174914395507812,
+      "en_ce": 2.799484871327877,
+      "it_test_ce": 4.15995757824707,
+      "multiblimp_acc": 0.5721907302434145
+    },
+    "run_a": {
+      "it_dev_ce": 1.8421692540664674,
+      "en_ce": 4.319630324840546,
+      "it_test_ce": 1.853591919532776,
+      "multiblimp_acc": 0.9529843281093698
+    },
+    "run_b": {
+      "it_dev_ce": 1.8775733158111572,
+      "en_ce": 3.0902697518467903,
+      "it_test_ce": 1.888232594670105,
+      "multiblimp_acc": 0.9516505501833945
+    },
+    "run_c": {
+      "it_dev_ce": 2.239686640686035,
+      "en_ce": 2.955348551273346,
+      "it_test_ce": 2.2442676117355345,
+      "multiblimp_acc": 0.8896298766255418
+    }
+  },
+  "parameters_run_c": {
+    "trainable": 11501568,
+    "total_during_training": 157997584,
+    "adapter": 11501568,
+    "deployed_merged": 146496016,
+    "lora": {
+      "alpha": 128,
+      "frozen": "all_base_parameters",
+      "init": "A kaiming_uniform(a=sqrt(5)) as nn.Linear and PEFT; B zeros",
+      "optimizer": "muon",
+      "rank": 64,
+      "targets": [
+        "attn.qkv_proj",
+        "attn.out_proj",
+        "mlp.fc1",
+        "mlp.fc2"
+      ]
+    },
+    "reference_total": 146496016,
+    "within_band": true
+  },
+  "gate": {
+    "checks": {
+      "resume_demonstrated": true,
+      "finite_losses": true,
+      "italian_dev_below_original": true,
+      "merged_equals_adapted": true
+    },
+    "baseline_it_dev_loss": 4.174914395507812,
+    "pilot_it_dev_loss": 3.092530841003418,
+    "pilot_en_loss": 2.87256196141243,
+    "merge_check": {
+      "device": "cuda",
+      "sequences": 2,
+      "length": 512,
+      "adapted": 3.135366439819336,
+      "merged": 3.135366439819336,
+      "abs_difference": 0.0,
+      "tolerance": 0.0001,
+      "passed": true
+    },
+    "consumed_targets": 20000000,
+    "replayed_targets": 163840,
+    "segments": 2,
+    "recorded_loop_seconds": 879.2993655860191,
+    "targets_per_second": 22931.712212212933,
+    "peak_allocated_gib": 18.08323383331299,
+    "peak_reserved_gib": 18.4140625
+  },
+  "allocated_gpu_hours": {
+    "run_c_lora": 6.697704424721402,
+    "posthoc_multiblimp": 0.17307825966503718
+  },
+  "training": {
+    "run_a": {
+      "consumed_targets": 1500000000,
+      "replayed_targets": 0,
+      "segments": 1,
+      "recorded_loop_seconds": 21249.18924868299,
+      "peak_allocated_gib": 19.247762203216553,
+      "peak_reserved_gib": 19.505859375,
+      "targets_per_second": 70590.92855003722
+    },
+    "run_b": {
+      "consumed_targets": 1500000000,
+      "replayed_targets": 0,
+      "segments": 1,
+      "recorded_loop_seconds": 21415.446717086015,
+      "peak_allocated_gib": 19.247762203216553,
+      "peak_reserved_gib": 19.505859375,
+      "targets_per_second": 70042.9003333956
+    },
+    "run_c": {
+      "consumed_targets": 1500000000,
+      "replayed_targets": 0,
+      "segments": 1,
+      "recorded_loop_seconds": 18658.291689091013,
+      "peak_allocated_gib": 17.822720527648926,
+      "peak_reserved_gib": 17.935546875,
+      "targets_per_second": 80393.21203650217
+    }
+  }
+}

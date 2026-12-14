@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "csv_sha256": "07301f479bb02a150d2fb56944592a4580640c8b521ab8acd315683f4ed8ff57",
+  "trajectories": {
+    "run_a": {
+      "experiment_id": "exp01_a_it100_s1337",
+      "training_run_id": "run_a",
+      "observed_through": 1500000000,
+      "training_reached": 1500000000,
+      "final_budget": 1500000000,
+      "monitoring_interval": 50000000,
+      "warmup_targets": 5000000,
+      "cooldown_targets": 450000000,
+      "optimizer": {
+        "lr": 0.0006,
+        "muon_lr": 0.0008
+      },
+      "missing_monitoring_targets": [],
+      "status": "complete_observations"
+    },
+    "run_b": {
+      "experiment_id": "exp02_b_it75_en25_s1337",
+      "training_run_id": "run_b",
+      "observed_through": 1500000000,
+      "training_reached": 1500000000,
+      "final_budget": 1500000000,
+      "monitoring_interval": 50000000,
+      "warmup_targets": 5000000,
+      "cooldown_targets": 450000000,
+      "optimizer": {
+        "lr": 0.0006,
+        "muon_lr": 0.0008
+      },
+      "missing_monitoring_targets": [],
+      "status": "complete_observations"
+    }
+  }
+}

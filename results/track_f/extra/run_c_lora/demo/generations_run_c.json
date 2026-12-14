@@ -1,0 +1,56 @@
+[
+  {
+    "prompt": "La mattina, prima di uscire di casa, Maria",
+    "continuations": [
+      ", una ragazza di 20 anni, si \u00e8 seduta a casa di sua moglie, che era in vacanza a Londra. La ragazza, che era in vacanza a Londra, ha detto che Maria ha detto che era in vacanza a Londra, e che era in vacanza a Londra. La ragazza ha detto che era in"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1001804529805668,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 87.25841269031864,
+    "tokens_per_second_per_sequence": 87.25841269031864,
+    "run_role": "run_c",
+    "checkpoint_sha256": "56cc7d639ef94511459ec3929141e3814bce7b1d90d46065e2634ad5aeb1e5ce",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_c/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "L'acqua passa dallo stato liquido a quello gassoso quando",
+    "continuations": [
+      " si verifica una perdita di liquido. Questo \u00e8 il processo di perdita di liquido che si verifica quando il liquido si accumula nel corpo. Questo processo pu\u00f2 essere causato da una variet\u00e0 di fattori, tra cui:\n- La perdita di liquido \u00e8 una condizione che pu\u00f2 es"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1828265590011142,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 81.16151879534316,
+    "tokens_per_second_per_sequence": 81.16151879534316,
+    "run_role": "run_c",
+    "checkpoint_sha256": "56cc7d639ef94511459ec3929141e3814bce7b1d90d46065e2634ad5aeb1e5ce",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_c/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "Il treno era in ritardo. Alla stazione, i passeggeri",
+    "continuations": [
+      " erano in attesa di una cena. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il treno era in ritardo. Il tren"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1101869010017253,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 86.471926405706,
+    "tokens_per_second_per_sequence": 86.471926405706,
+    "run_role": "run_c",
+    "checkpoint_sha256": "56cc7d639ef94511459ec3929141e3814bce7b1d90d46065e2634ad5aeb1e5ce",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_c/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  }
+]
