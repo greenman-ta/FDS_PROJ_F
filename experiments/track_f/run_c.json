@@ -1,0 +1,41 @@
+{
+  "label": "exploratory_declared_before_run",
+  "declared": "2026-12-13",
+  "declaration": "docs/TRACK_F_RUN_C_LORA.md",
+  "sources": {
+    "run_a": {
+      "include_english": false,
+      "experiment_ids": {
+        "pilot_c": "pilot_c_lora_r64_it100_s1337",
+        "run_c": "exp03_c_lora_r64_it100_s1337"
+      }
+    },
+    "run_b": {
+      "include_english": true,
+      "experiment_ids": {
+        "pilot_c": "pilot_c_lora_r64_it75_en25_s1337",
+        "run_c": "exp03_c_lora_r64_it75_en25_s1337"
+      }
+    }
+  },
+  "lora": {
+    "rank": 64,
+    "alpha": 128,
+    "targets": [
+      "attn.qkv_proj",
+      "attn.out_proj",
+      "mlp.fc1",
+      "mlp.fc2"
+    ],
+    "optimizer": "muon",
+    "frozen": "all_base_parameters",
+    "init": "A kaiming_uniform(a=sqrt(5)) as nn.Linear and PEFT; B zeros"
+  },
+  "pilot_targets": 20000000,
+  "gate": {
+    "min_segments": 2,
+    "merge_check_sequences": 2,
+    "merge_check_length": 512,
+    "merge_max_abs_loss_difference": 0.0001
+  }
+}

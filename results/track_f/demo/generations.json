@@ -1,0 +1,164 @@
+[
+  {
+    "prompt": "La mattina, prima di uscire di casa, Maria",
+    "continuations": [
+      " della vida, 2014\nThe title of this painting is a reference to the Italian word for “magic”: mattina. The word is derived from the Latin word for “magic” and is used to describe something that is magical or supernatural. The painting is a representation of the magic of the Italian countryside, and the use of the word mattina is a nod to the Italian countryside.\nThe painting is a representation of the magic of the Italian countryside"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.0985905230045319,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 87.38469701836668,
+    "tokens_per_second_per_sequence": 87.38469701836668,
+    "run_role": "baseline",
+    "checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+    "checkpoint": "/workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "L'acqua passa dallo stato liquido a quello gassoso quando",
+    "continuations": [
+      " una paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de la paso de"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.0994843019871041,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 87.31366134695935,
+    "tokens_per_second_per_sequence": 87.31366134695935,
+    "run_role": "baseline",
+    "checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+    "checkpoint": "/workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "Il treno era in ritardo. Alla stazione, i passeggeri",
+    "continuations": [
+      ", i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passeggeri, i passegg"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.104965493956115,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 86.8805410893788,
+    "tokens_per_second_per_sequence": 86.8805410893788,
+    "run_role": "baseline",
+    "checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+    "checkpoint": "/workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "La mattina, prima di uscire di casa, Maria",
+    "continuations": [
+      " ha chiesto aiuto ai suoi amici. Quando ha visto che i suoi amici erano in una stanza, ha iniziato a chiamare i suoi amici. Quando ha visto che i suoi amici erano in una stanza, ha iniziato a chiamare i suoi amici. Quando ha vist"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1891851759864949,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 80.72754516163783,
+    "tokens_per_second_per_sequence": 80.72754516163783,
+    "run_role": "run_a",
+    "checkpoint_sha256": "547a19b349ca64c83d33e29db2c1d073895b8c22c6bed3ef4293c53dc622a9e0",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "L'acqua passa dallo stato liquido a quello gassoso quando",
+    "continuations": [
+      " si raffredda. La temperatura dell'acqua è di 100 ° C. La temperatura dell'acqua è di 100 ° C. La temperatura dell'acqua è di 100 ° C. La temperatura dell'acqua è di 100 ° C. La temperatura dell'acqua è di "
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.190138122998178,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 80.66290638447767,
+    "tokens_per_second_per_sequence": 80.66290638447767,
+    "run_role": "run_a",
+    "checkpoint_sha256": "547a19b349ca64c83d33e29db2c1d073895b8c22c6bed3ef4293c53dc622a9e0",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "Il treno era in ritardo. Alla stazione, i passeggeri",
+    "continuations": [
+      " erano in attesa di una chiamata. Una donna, che aveva il volto coperto da una maschera, ha visto il treno in movimento e ha chiamato il 112. La donna, che aveva il volto coperto da una maschera, ha visto il treno in movimento e ha chiamato"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.0997531170141883,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 87.29231908033907,
+    "tokens_per_second_per_sequence": 87.29231908033907,
+    "run_role": "run_a",
+    "checkpoint_sha256": "547a19b349ca64c83d33e29db2c1d073895b8c22c6bed3ef4293c53dc622a9e0",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "La mattina, prima di uscire di casa, Maria",
+    "continuations": [
+      " si svegliò e si mise a piangere. Il suo cuore batteva forte, ma non riusciva a capire cosa stesse succedendo. Non riusciva a capire cosa stesse succedendo. Non riusciva a capire cosa stesse succedendo. Non riusciva a capire cosa stesse succ"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1109591129934415,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 86.4118209907215,
+    "tokens_per_second_per_sequence": 86.4118209907215,
+    "run_role": "run_b",
+    "checkpoint_sha256": "c6d80c91e629c8c817d4e22dd07762845ef1446b2fa813750a5f39e3993cbc13",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "L'acqua passa dallo stato liquido a quello gassoso quando",
+    "continuations": [
+      " il suo volume è maggiore di quello del suo volume. Il volume di un liquido è la somma del volume del suo volume e della sua pressione. Il volume di una sostanza è la somma del volume del suo volume e della pressione. Il volume di una sostanza è la somma del volume del suo volume e della press"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1002437850111164,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 87.25338993760374,
+    "tokens_per_second_per_sequence": 87.25338993760374,
+    "run_role": "run_b",
+    "checkpoint_sha256": "c6d80c91e629c8c817d4e22dd07762845ef1446b2fa813750a5f39e3993cbc13",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  },
+  {
+    "prompt": "Il treno era in ritardo. Alla stazione, i passeggeri",
+    "continuations": [
+      " erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il treno era in ritardo. I passeggeri erano in fila per il treno. Il tren"
+    ],
+    "temperature": 0.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "seconds_including_prefill": 1.1077674370026216,
+    "computed_tokens": 96,
+    "total_tokens_per_second": 86.66078889243683,
+    "tokens_per_second_per_sequence": 86.66078889243683,
+    "run_role": "run_b",
+    "checkpoint_sha256": "c6d80c91e629c8c817d4e22dd07762845ef1446b2fa813750a5f39e3993cbc13",
+    "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b/checkpoints/tokens_001500000000.pt",
+    "seed": 1337,
+    "decoding": "greedy"
+  }
+]

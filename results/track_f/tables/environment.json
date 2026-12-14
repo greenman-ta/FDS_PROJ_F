@@ -1,0 +1,82 @@
+{
+  "run_a": [
+    {
+      "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+      "environment": {
+        "python": "3.12.12",
+        "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+        "packages": {
+          "torch": "2.8.0+cu128",
+          "flash-attn": "2.8.3.post1",
+          "liger-kernel": "0.8.4",
+          "numpy": "2.5.5"
+        },
+        "torch_version": "2.8.0+cu128",
+        "cuda_version": "12.8",
+        "gpu": {
+          "model": "NVIDIA GeForce RTX 3090",
+          "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+          "driver": "595.112.07"
+        },
+        "cpu": "x86_64",
+        "cpu_count": 12,
+        "ram_bytes": 50437332992,
+        "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a",
+        "storage_total_bytes": 171798691840,
+        "storage_free_bytes": 149171097600,
+        "torch_threads": 6,
+        "torch_interop_threads": 6
+      },
+      "runtime": {
+        "dtype": "bf16",
+        "attn_backend": "flash",
+        "loss_backend": "liger",
+        "device": "cuda",
+        "master_dtype": "fp32",
+        "compile": true,
+        "compile_mode": "max-autotune-no-cudagraphs",
+        "cuda_tf32": true
+      }
+    }
+  ],
+  "run_b": [
+    {
+      "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+      "environment": {
+        "python": "3.12.12",
+        "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+        "packages": {
+          "torch": "2.8.0+cu128",
+          "flash-attn": "2.8.3.post1",
+          "liger-kernel": "0.8.4",
+          "numpy": "2.5.5"
+        },
+        "torch_version": "2.8.0+cu128",
+        "cuda_version": "12.8",
+        "gpu": {
+          "model": "NVIDIA GeForce RTX 3090",
+          "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+          "driver": "595.112.07"
+        },
+        "cpu": "x86_64",
+        "cpu_count": 12,
+        "ram_bytes": 50437332992,
+        "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b",
+        "storage_total_bytes": 171798691840,
+        "storage_free_bytes": 140312604672,
+        "torch_threads": 6,
+        "torch_interop_threads": 6
+      },
+      "runtime": {
+        "dtype": "bf16",
+        "attn_backend": "flash",
+        "loss_backend": "liger",
+        "device": "cuda",
+        "master_dtype": "fp32",
+        "compile": true,
+        "compile_mode": "max-autotune-no-cudagraphs",
+        "cuda_tf32": true
+      }
+    }
+  ]
+}

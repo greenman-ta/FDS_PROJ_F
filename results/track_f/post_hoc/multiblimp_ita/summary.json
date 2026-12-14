@@ -1,0 +1,211 @@
+{
+  "analysis": "post_hoc_exploratory",
+  "declaration": "docs/TRACK_F_POSTHOC_MULTIBLIMP.md",
+  "task": "multiblimp_ita",
+  "dataset": "jumelet/multiblimp",
+  "dataset_revision": "de923efa8d2483d6b13364ee68e65308e990a991",
+  "primary_metric": "acc",
+  "chance": 0.5,
+  "baseline_acc": 0.5721907302434145,
+  "final_acc_minus_baseline": {
+    "run_a": 0.380794,
+    "run_b": 0.37946
+  },
+  "rows": [
+    {
+      "role": "baseline",
+      "milestone": null,
+      "acc": 0.5721907302434145,
+      "acc_stderr": 0.009036072149385491,
+      "acc_norm": 0.5608536178726242,
+      "acc_norm_stderr": 0.009063868648312013,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 150000000,
+      "acc": 0.9089696565521841,
+      "acc_stderr": 0.005253539104446084,
+      "acc_norm": 0.8896298766255418,
+      "acc_norm_stderr": 0.005722879867943261,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 300000000,
+      "acc": 0.9213071023674558,
+      "acc_stderr": 0.0049176109134731515,
+      "acc_norm": 0.8999666555518506,
+      "acc_norm_stderr": 0.005479864118393795,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 450000000,
+      "acc": 0.9343114371457152,
+      "acc_stderr": 0.004524544860233936,
+      "acc_norm": 0.9129709903301101,
+      "acc_norm_stderr": 0.005148072987592521,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 600000000,
+      "acc": 0.9349783261087029,
+      "acc_stderr": 0.004503125288448674,
+      "acc_norm": 0.916972324108036,
+      "acc_norm_stderr": 0.005039340923898598,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 750000000,
+      "acc": 0.93297765921974,
+      "acc_stderr": 0.004566985195368465,
+      "acc_norm": 0.9159719906635545,
+      "acc_norm_stderr": 0.005066841512856983,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 900000000,
+      "acc": 0.9429809936645549,
+      "acc_stderr": 0.004234922604207814,
+      "acc_norm": 0.918972990996999,
+      "acc_norm_stderr": 0.004983683611537033,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 1050000000,
+      "acc": 0.942647549183061,
+      "acc_stderr": 0.004246536366831177,
+      "acc_norm": 0.9223074358119373,
+      "acc_norm_stderr": 0.004888906915306649,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 1200000000,
+      "acc": 0.9449816605535178,
+      "acc_stderr": 0.004164372932982979,
+      "acc_norm": 0.9293097699233077,
+      "acc_norm_stderr": 0.004681059213437203,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 1350000000,
+      "acc": 0.9506502167389129,
+      "acc_stderr": 0.0039558260524904226,
+      "acc_norm": 0.9376458819606536,
+      "acc_norm_stderr": 0.004416072364788413,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_a",
+      "milestone": 1500000000,
+      "acc": 0.9529843281093698,
+      "acc_stderr": 0.003865880173446219,
+      "acc_norm": 0.9393131043681227,
+      "acc_norm_stderr": 0.004360505488536623,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 150000000,
+      "acc": 0.8876292097365789,
+      "acc_stderr": 0.005768019181936486,
+      "acc_norm": 0.8756252084028009,
+      "acc_norm_stderr": 0.006027115259366118,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 300000000,
+      "acc": 0.916972324108036,
+      "acc_stderr": 0.005039340923898598,
+      "acc_norm": 0.9019673224408136,
+      "acc_norm_stderr": 0.005430815138199593,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 450000000,
+      "acc": 0.9239746582194065,
+      "acc_stderr": 0.0048405354646949075,
+      "acc_norm": 0.9039679893297766,
+      "acc_norm_stderr": 0.005381071003903579,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 600000000,
+      "acc": 0.922974324774925,
+      "acc_stderr": 0.004869638841710738,
+      "acc_norm": 0.9083027675891964,
+      "acc_norm_stderr": 0.005270813122626337,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 750000000,
+      "acc": 0.930643547849283,
+      "acc_stderr": 0.0046400141579724585,
+      "acc_norm": 0.9219739913304434,
+      "acc_norm_stderr": 0.004898501174446694,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 900000000,
+      "acc": 0.9316438812937646,
+      "acc_stderr": 0.004608906007967437,
+      "acc_norm": 0.9129709903301101,
+      "acc_norm_stderr": 0.005148072987592521,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 1050000000,
+      "acc": 0.9326442147382461,
+      "acc_stderr": 0.00457751354318049,
+      "acc_norm": 0.9166388796265422,
+      "acc_norm_stderr": 0.005048531777647819,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 1200000000,
+      "acc": 0.9423141047015672,
+      "acc_stderr": 0.004258109744132843,
+      "acc_norm": 0.9253084361453818,
+      "acc_norm_stderr": 0.004801348422992846,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 1350000000,
+      "acc": 0.9496498832944315,
+      "acc_stderr": 0.003993614919407945,
+      "acc_norm": 0.9313104368122708,
+      "acc_norm_stderr": 0.0046193066970968664,
+      "truncated_requests": 0
+    },
+    {
+      "role": "run_b",
+      "milestone": 1500000000,
+      "acc": 0.9516505501833945,
+      "acc_stderr": 0.003917587501796888,
+      "acc_norm": 0.9286428809603201,
+      "acc_norm_stderr": 0.004701400037104359,
+      "truncated_requests": 0
+    }
+  ],
+  "csv": "multiblimp_ita.csv",
+  "curves": {
+    "acc": "curve_acc.png",
+    "acc_norm": "curve_acc_norm.png"
+  },
+  "note": "Post hoc and exploratory; does not change the primary criterion or the pre-registered FAQ benchmark."
+}

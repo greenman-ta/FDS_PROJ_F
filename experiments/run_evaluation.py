@@ -62,7 +62,14 @@ def main():
         help="Precision for validation loss.",
     )
 
+    parser.add_argument("--italian-target-count", type=int, default=None)
+    parser.add_argument("--scientific", action="store_true")
+    parser.add_argument("--output-dir", type=Path, help="Fresh output directory for this evaluation attempt")
     args = parser.parse_args()
+    if args.italian_target_count is not None and args.italian_target_count < 1:
+        parser.error("--italian-target-count must be positive")
+    if args.scientific and not args.full:
+        parser.error("--scientific requires --full")
 
     # Keep the experiment identifier within a single directory name.
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", args.experiment_id):
@@ -89,7 +96,7 @@ def main():
     # Use a new output directory for every run.
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     run_name = f"{args.experiment_id}_{kind}_{timestamp}"
-    output_dir = REPO_ROOT / "runs" / run_name
+    output_dir = (args.output_dir.expanduser().resolve() if args.output_dir else REPO_ROOT / "runs" / run_name)
 
     print(f"Experiment: {args.experiment_id}", flush=True)
     print(f"Checkpoint: {checkpoint}", flush=True)
@@ -107,6 +114,8 @@ def main():
         loss_batch_size=args.loss_batch_size,
         loss_device=args.loss_device,
         loss_dtype=args.loss_dtype,
+        italian_target_count=args.italian_target_count,
+        scientific=args.scientific,
     )
 
     print(f"Evaluation completed. Results saved to: {output_dir}")

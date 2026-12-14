@@ -138,6 +138,17 @@ def _benchmark_items(config: dict):
     if config.get("process_docs") is not None:
         dataset = config["process_docs"](dataset)
     for doc in dataset:
+        if config["dataset_path"] == "evalitahf/faq":
+            import ast
+            from lm_eval.utils import apply_template
+            prompt = apply_template(config["doc_to_text"], doc)
+            choices = config["doc_to_choice"]
+            if isinstance(choices, str):
+                choices = ast.literal_eval(apply_template(choices, doc))
+            yield prompt
+            for choice in choices:
+                yield prompt + " " + choice
+            continue
         if "query" in doc:
             prompt, choices = doc["query"], doc["choices"]
         else:

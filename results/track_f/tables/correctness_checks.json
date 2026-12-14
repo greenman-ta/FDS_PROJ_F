@@ -1,0 +1,17 @@
+[
+  {
+    "check": "preflight CPU suites, starter and frozen references",
+    "status": "completed",
+    "attempt_id": "22202657f6fc4e258da77cb683a775a0",
+    "log_path": "checks/preflight_22202657f6fc4e258da77cb683a775a0.log",
+    "command": "[\"bash\", \"/workspace/FDS_PROJ_F/experiments/track_f/bootstrap.sh\", \"/workspace/FDS_PROJ_F/runs/track_f/attempts/environment_0e14716528b94b3eb2866e88d438b3da/spec.json\"]",
+    "log_available": true
+  },
+  {
+    "check": "pilot interruption/resume",
+    "status": "passed",
+    "source": "/workspace/FDS_PROJ_F/runs/track_f/pilot_resume_verified.json",
+    "replayed_targets": 163840,
+    "segments": 2
+  }
+]

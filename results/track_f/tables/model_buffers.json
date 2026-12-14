@@ -1,0 +1,257 @@
+{
+  "default_model_buffer_bytes": 10485760,
+  "buffer_instances": 25,
+  "buffers": [
+    {
+      "name": "local_mask",
+      "shape": [
+        2048,
+        2048
+      ],
+      "dtype": "torch.bool",
+      "bytes": 4194304,
+      "persistent": false
+    },
+    {
+      "name": "blocks.2.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.2.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.3.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.3.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.4.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.4.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.6.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.6.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.7.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.7.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.8.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.8.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.10.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.10.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.11.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.11.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.12.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.12.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.14.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.14.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.15.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.15.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.16.attn.rope.cos",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    },
+    {
+      "name": "blocks.16.attn.rope.sin",
+      "shape": [
+        2048,
+        32
+      ],
+      "dtype": "torch.float32",
+      "bytes": 262144,
+      "persistent": false
+    }
+  ],
+  "scope": "Default MiniPLE FP32 buffers; includes all RoPE cos/sin instances and local_mask, excludes activations/KV/optimizer memory."
+}

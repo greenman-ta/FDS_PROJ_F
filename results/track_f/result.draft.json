@@ -1,0 +1,722 @@
+{
+  "schema_version": 1,
+  "status": "draft_preliminary_interpretation_pending",
+  "track": "F",
+  "run_name": "IT-only versus IT/EN replay",
+  "hypothesis": "At equal CPT budget, English replay reduces the increase in frozen English CE relative to Italian-only CPT while still improving reserved Italian-test CE over the original model. Reject the replay hypothesis if either condition fails; conclusions are preliminary with seed 1337.",
+  "code_revision_or_patch": [
+    "e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9",
+    "e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9",
+    "e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9",
+    "e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9",
+    "e1e1942d12ea8fe2ca8e1157dc2f6aac76e238d9",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+    "99e2c6f5fc2e37847d8d04d65fea2436000d6d41"
+  ],
+  "command": "See ledger.csv",
+  "seed": 1337,
+  "starting_condition": "continued_pretraining",
+  "base_checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+  "inherited_training_tokens": 49999872000,
+  "parameters": {
+    "unique_total_during_training": 146496016,
+    "trainable": 146496016,
+    "active_per_token": 108748432,
+    "auxiliary": 0,
+    "deployed": 146496016,
+    "parameter_free_buffer_bytes": 10485760,
+    "buffer_inventory": "tables/model_buffers.json"
+  },
+  "data": {
+    "manifest": "tables/corpus_evidence.json",
+    "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+    "validation_sha256": {
+      "it": "bbd71c78b49b4a3348c4f6233d2f0591093f38e222cd7713e5757b98b393c522",
+      "en": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8"
+    },
+    "sources_and_revisions": [
+      {
+        "id": "epfml/FineWeb2-HQ",
+        "config": "ita_Latn",
+        "revision": "c0c06e94fd3a44ae9e802b2b0fc533817601eb5e",
+        "source_split": "train",
+        "text_field": "text"
+      },
+      {
+        "id": "openbmb/Ultra-FineWeb",
+        "revision": "02c85641e3d19a854be2e09139c25adaa9518063",
+        "source_split": "en",
+        "text_field": "content",
+        "component": "L2"
+      }
+    ],
+    "mixture_by_token_count": {
+      "run_a": {
+        "it": 1.0,
+        "en": 0.0
+      },
+      "run_b": {
+        "it": 0.75,
+        "en": 0.25
+      }
+    },
+    "nonpadding_token_exposures": {
+      "run_a": 1500000000,
+      "run_b": 1500000000
+    },
+    "replayed_tokens": {
+      "run_a": 0,
+      "run_b": 0
+    },
+    "auxiliary_prediction_events": null,
+    "sft_unmasked_response_tokens": null
+  },
+  "training": {
+    "effective_batch_tokens": {
+      "run_a": 163840,
+      "run_b": 163840
+    },
+    "context_length": 2048,
+    "optimizer_and_schedule": {
+      "run_a": {
+        "attn_backend": "flash",
+        "base_checkpoint": "/workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt",
+        "base_checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+        "cooldown_targets": 450000000,
+        "corpus_dir": "/workspace/FDS_PROJ_F/runs/track_f/corpus",
+        "device": "cuda",
+        "dtype": "bf16",
+        "english_data_dir": "/workspace/FDS_PROJ_F/baselines/validation",
+        "evaluation_protocol": "/workspace/FDS_PROJ_F/experiments/evaluate/configs/evaluation_protocol.json",
+        "experiment_id": "exp01_a_it100_s1337",
+        "final_budget": 1500000000,
+        "grad_clip": 1.0,
+        "include_english": false,
+        "inherited_training_tokens": 49999872000,
+        "loss_backend": "liger",
+        "max_update_targets": 163840,
+        "micro_batch_size": 20,
+        "monitoring_interval": 50000000,
+        "optimizer": {
+          "beta1": 0.9,
+          "beta2": 0.95,
+          "lr": 0.0006,
+          "muon_lr": 0.0008,
+          "muon_momentum": 0.95,
+          "muon_ns_steps": 5,
+          "weight_decay": 0.1
+        },
+        "permanent_interval": 150000000,
+        "recovery_interval": 10000000,
+        "seed": 1337,
+        "training_objective": "full_vocabulary",
+        "warmup_targets": 5000000
+      },
+      "run_b": {
+        "attn_backend": "flash",
+        "base_checkpoint": "/workspace/FDS_PROJ_F/baselines/50b/final_l3_mix.pt",
+        "base_checkpoint_sha256": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+        "cooldown_targets": 450000000,
+        "corpus_dir": "/workspace/FDS_PROJ_F/runs/track_f/corpus",
+        "device": "cuda",
+        "dtype": "bf16",
+        "english_data_dir": "/workspace/FDS_PROJ_F/baselines/validation",
+        "evaluation_protocol": "/workspace/FDS_PROJ_F/experiments/evaluate/configs/evaluation_protocol.json",
+        "experiment_id": "exp02_b_it75_en25_s1337",
+        "final_budget": 1500000000,
+        "grad_clip": 1.0,
+        "include_english": true,
+        "inherited_training_tokens": 49999872000,
+        "loss_backend": "liger",
+        "max_update_targets": 163840,
+        "micro_batch_size": 20,
+        "monitoring_interval": 50000000,
+        "optimizer": {
+          "beta1": 0.9,
+          "beta2": 0.95,
+          "lr": 0.0006,
+          "muon_lr": 0.0008,
+          "muon_momentum": 0.95,
+          "muon_ns_steps": 5,
+          "weight_decay": 0.1
+        },
+        "permanent_interval": 150000000,
+        "recovery_interval": 10000000,
+        "seed": 1337,
+        "training_objective": "full_vocabulary",
+        "warmup_targets": 5000000
+      }
+    },
+    "precision": "FP32 master; compute: run_a=bf16, run_b=bf16",
+    "eval_grid_tokens": 50000000,
+    "all_attempts_gpu_hours": 16.551988560203277
+  },
+  "evaluation": {
+    "final_ce": {
+      "baseline": {
+        "it": 4.174914395507812,
+        "en": 2.799484871327877
+      },
+      "run_a": {
+        "it": 1.8421692540664674,
+        "en": 4.319630324840546
+      },
+      "run_b": {
+        "it": 1.8775733158111572,
+        "en": 3.0902697518467903
+      }
+    },
+    "target_ce": null,
+    "target_reached": {
+      "run_a": true,
+      "run_b": true
+    },
+    "preceding_evaluation": null,
+    "qualifying_evaluation": null,
+    "actual_evaluation_token_positions": [
+      0,
+      150000000,
+      300000000,
+      450000000,
+      600000000,
+      750000000,
+      900000000,
+      1050000000,
+      1200000000,
+      1350000000,
+      1500000000
+    ],
+    "checkpoint_sha256": {
+      "baseline": "957249a427b31e4237063cdc70d789551da6971c3da106a27a8c623d043a7898",
+      "run_a": "547a19b349ca64c83d33e29db2c1d073895b8c22c6bed3ef4293c53dc622a9e0",
+      "run_b": "c6d80c91e629c8c817d4e22dd07762845ef1446b2fa813750a5f39e3993cbc13"
+    },
+    "benchmark_outputs": [
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_baseline_59046646c78e4d3baebd4237e48328b9/evaluation_eval_baseline_59046646c78e4d3baebd4237e48328b9/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_150000000_312ef71c5ab14019803a2cd08331c26c/evaluation_eval_run_a_150000000_312ef71c5ab14019803a2cd08331c26c/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_300000000_a3d1b5af6ade4f01b9fef6793827541b/evaluation_eval_run_a_300000000_a3d1b5af6ade4f01b9fef6793827541b/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_450000000_f1f6ec26caa64015bbd8de923ade3497/evaluation_eval_run_a_450000000_f1f6ec26caa64015bbd8de923ade3497/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_600000000_1d132f536be24aca9127317cde0f275c/evaluation_eval_run_a_600000000_1d132f536be24aca9127317cde0f275c/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_750000000_fcbf2342fae64ffc8480e2496a049304/evaluation_eval_run_a_750000000_fcbf2342fae64ffc8480e2496a049304/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_900000000_6e36a031dd3d4f6ba45c0765fe739ffd/evaluation_eval_run_a_900000000_6e36a031dd3d4f6ba45c0765fe739ffd/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_1050000000_009dcaa953b6431b85279a870387fecf/evaluation_eval_run_a_1050000000_009dcaa953b6431b85279a870387fecf/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_1200000000_17e330ef4f1e4fbd82ebcd8cda2dcb38/evaluation_eval_run_a_1200000000_17e330ef4f1e4fbd82ebcd8cda2dcb38/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_1350000000_0f578b3a13194719a956af107a99468d/evaluation_eval_run_a_1350000000_0f578b3a13194719a956af107a99468d/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_a_1500000000_2125cff2cca540ffb1ee60331b69f668/evaluation_eval_run_a_1500000000_2125cff2cca540ffb1ee60331b69f668/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_150000000_e83d823af0d8425e8f78269ce372ed05/evaluation_eval_run_b_150000000_e83d823af0d8425e8f78269ce372ed05/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_300000000_253c818faca8423bb6a56d20750c53ea/evaluation_eval_run_b_300000000_253c818faca8423bb6a56d20750c53ea/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_450000000_799304b418714390a9645069a5ca2fba/evaluation_eval_run_b_450000000_799304b418714390a9645069a5ca2fba/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_600000000_428afb30542b4aceadd3aabf1c724e82/evaluation_eval_run_b_600000000_428afb30542b4aceadd3aabf1c724e82/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_750000000_a5265b527cf64f669923f0feb2e6b288/evaluation_eval_run_b_750000000_a5265b527cf64f669923f0feb2e6b288/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_900000000_c09da4ca7758433c8204911ad4f07d5b/evaluation_eval_run_b_900000000_c09da4ca7758433c8204911ad4f07d5b/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_1050000000_63c3b32cd13c4f1f886750114f2fb361/evaluation_eval_run_b_1050000000_63c3b32cd13c4f1f886750114f2fb361/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_1200000000_cf59c63e448140f7868b512e5eda0fd2/evaluation_eval_run_b_1200000000_cf59c63e448140f7868b512e5eda0fd2/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_1350000000_b694dbce8f914f02b853533bf090d888/evaluation_eval_run_b_1350000000_b694dbce8f914f02b853533bf090d888/evaluation.json",
+      "/workspace/FDS_PROJ_F/runs/track_f/attempts/eval_run_b_1500000000_8e63a4ff952045eebab5ed0d4c148154/evaluation_eval_run_b_1500000000_8e63a4ff952045eebab5ed0d4c148154/evaluation.json"
+    ],
+    "task_specific_outputs": [
+      "tables/italian_test.json",
+      "demo/generations.json"
+    ],
+    "test_set_status": "EN frozen L2 is the public development set. The Italian test is a document-disjoint split reserved by the team and evaluated only in the final stage, once per original/final A/final B checkpoint, without tuning on its results. No instructor-held-out test set was supplied; conclusions are labelled development-set results.",
+    "primary_criterion": {
+      "status": "preliminary_single_seed",
+      "seed": 1337,
+      "primary_metric": "full-vocabulary Italian reserved-test CE, nats/target",
+      "italian_test_targets": 5000000,
+      "english_frozen_targets": 262144,
+      "it_test_ce": {
+        "baseline": 4.15995757824707,
+        "run_a": 1.853591919532776,
+        "run_b": 1.888232594670105
+      },
+      "en_frozen_ce": {
+        "baseline": 2.799484871327877,
+        "run_a": 4.319630324840546,
+        "run_b": 3.0902697518467903
+      },
+      "en_delta_from_original": {
+        "run_a": 1.5201454535126686,
+        "run_b": 0.29078488051891327
+      },
+      "a_succeeds": true,
+      "b_improves_italian": true,
+      "b_loses_less_english_than_a": true,
+      "replay_useful": true,
+      "replay_hypothesis_rejected": false,
+      "rule": "A: IT(A) < IT(original). Replay: delta_EN(B) < delta_EN(A) AND IT(B) < IT(original). Equality fails.",
+      "secondary_metrics": "All benchmarks, including FAQ, are descriptive and secondary."
+    },
+    "resource_results": [
+      {
+        "configuration": "Control (original)",
+        "role": "baseline",
+        "total_params": 146496016,
+        "trainable_params": 146496016,
+        "consumed_tokens": 0,
+        "logical_cpt_tokens": 0,
+        "replayed_tokens": 0,
+        "fixed_ce_en": 2.799484871327877,
+        "it_test_ce": 4.15995757824707,
+        "it_dev_ce": 4.174914395507812,
+        "faq_mean_six": 0.25976724854530336,
+        "target_reached": null,
+        "time_to_target": "n/a: Track F",
+        "gpu_hours": 0.13814042711276367,
+        "known_gpu_hours": 0.13814042711276367,
+        "unknown_cost_attempts": [],
+        "process_wall_seconds": 497.3055376059492,
+        "known_process_wall_seconds": 497.3055376059492,
+        "peak_allocated_gib": null,
+        "peak_reserved_gib": null,
+        "peak_scope": "training segments, including setup; evaluation allocator peaks not recorded",
+        "downtime": {
+          "downtime_seconds": 0,
+          "known_gap_seconds": 0,
+          "unknown_gaps": 0,
+          "gaps": [],
+          "scope": "Gap between training-loop segment boundaries, including any restart setup; distinct from ledger process time."
+        }
+      },
+      {
+        "configuration": "Candidate (A)",
+        "role": "run_a",
+        "total_params": 146496016,
+        "trainable_params": 146496016,
+        "consumed_tokens": 1500000000,
+        "logical_cpt_tokens": 1500000000,
+        "replayed_tokens": 0,
+        "fixed_ce_en": 4.319630324840546,
+        "it_test_ce": 1.853591919532776,
+        "it_dev_ce": 1.8421692540664674,
+        "faq_mean_six": 0.2680798004987531,
+        "target_reached": true,
+        "time_to_target": "n/a: Track F",
+        "gpu_hours": 7.092989548989669,
+        "known_gpu_hours": 7.092989548989669,
+        "unknown_cost_attempts": [],
+        "process_wall_seconds": 25534.762376362807,
+        "known_process_wall_seconds": 25534.762376362807,
+        "peak_allocated_gib": 19.247762203216553,
+        "peak_reserved_gib": 19.505859375,
+        "peak_scope": "training segments, including setup; evaluation allocator peaks not recorded",
+        "downtime": {
+          "downtime_seconds": 0,
+          "known_gap_seconds": 0,
+          "unknown_gaps": 0,
+          "gaps": [],
+          "scope": "Gap between training-loop segment boundaries, including any restart setup; distinct from ledger process time."
+        }
+      },
+      {
+        "configuration": "Ablation (B)",
+        "role": "run_b",
+        "total_params": 146496016,
+        "trainable_params": 146496016,
+        "consumed_tokens": 1500000000,
+        "logical_cpt_tokens": 1500000000,
+        "replayed_tokens": 0,
+        "fixed_ce_en": 3.0902697518467903,
+        "it_test_ce": 1.888232594670105,
+        "it_dev_ce": 1.8775733158111572,
+        "faq_mean_six": 0.26932668329177056,
+        "target_reached": true,
+        "time_to_target": "n/a: Track F",
+        "gpu_hours": 7.119162568196415,
+        "known_gpu_hours": 7.119162568196415,
+        "unknown_cost_attempts": [],
+        "process_wall_seconds": 25628.985245507094,
+        "known_process_wall_seconds": 25628.985245507094,
+        "peak_allocated_gib": 19.247762203216553,
+        "peak_reserved_gib": 19.505859375,
+        "peak_scope": "training segments, including setup; evaluation allocator peaks not recorded",
+        "downtime": {
+          "downtime_seconds": 0,
+          "known_gap_seconds": 0,
+          "unknown_gaps": 0,
+          "gaps": [],
+          "scope": "Gap between training-loop segment boundaries, including any restart setup; distinct from ledger process time."
+        }
+      }
+    ]
+  },
+  "timing": {
+    "definition": "ledger allocated process wall time; segments are nested diagnostics",
+    "process_to_target_seconds": null,
+    "training_start_to_target_seconds": null,
+    "compile_cache_policy": {
+      "per_training_run": {
+        "run_a": [
+          {
+            "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+            "compile": true,
+            "compile_mode": "max-autotune-no-cudagraphs"
+          }
+        ],
+        "run_b": [
+          {
+            "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+            "compile": true,
+            "compile_mode": "max-autotune-no-cudagraphs"
+          }
+        ]
+      },
+      "cache_state": "not recorded",
+      "timing": "Model compilation and first-update autotuning are included in training segments, including resumes. Evaluation/generation settings remain in recorded commands."
+    },
+    "segments_and_interruptions": {
+      "run_a": {
+        "records": [
+          {
+            "run_id": "run_a",
+            "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+            "scope": "training_loop_including_monitoring_and_checkpointing",
+            "start_targets": 0,
+            "event": "segment_start",
+            "utc": "2026-12-13T14:24:41.305260+00:00",
+            "elapsed_seconds": 0.0,
+            "runtime": {
+              "dtype": "bf16",
+              "attn_backend": "flash",
+              "loss_backend": "liger",
+              "device": "cuda",
+              "master_dtype": "fp32",
+              "compile": true,
+              "compile_mode": "max-autotune-no-cudagraphs",
+              "cuda_tf32": true
+            },
+            "code_revision": "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+            "environment": {
+              "python": "3.12.12",
+              "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+              "packages": {
+                "torch": "2.8.0+cu128",
+                "flash-attn": "2.8.3.post1",
+                "liger-kernel": "0.8.4",
+                "numpy": "2.5.5"
+              },
+              "torch_version": "2.8.0+cu128",
+              "cuda_version": "12.8",
+              "gpu": {
+                "model": "NVIDIA GeForce RTX 3090",
+                "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+                "driver": "595.112.07"
+              },
+              "cpu": "x86_64",
+              "cpu_count": 12,
+              "ram_bytes": 50437332992,
+              "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a",
+              "storage_total_bytes": 171798691840,
+              "storage_free_bytes": 149171097600,
+              "torch_threads": 6,
+              "torch_interop_threads": 6
+            },
+            "setup_peaks": {
+              "peak_allocated_gib": 0.5598607063293457,
+              "peak_reserved_gib": 0.6015625
+            },
+            "peak_allocated_gib": 0.5598607063293457,
+            "peak_reserved_gib": 0.6015625
+          },
+          {
+            "run_id": "run_a",
+            "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+            "scope": "training_loop_including_monitoring_and_checkpointing",
+            "start_targets": 0,
+            "event": "segment_end",
+            "utc": "2026-12-13T20:18:50.472249+00:00",
+            "status": "completed",
+            "elapsed_seconds": 21249.18924868299,
+            "peak_allocated_gib": 19.247762203216553,
+            "peak_reserved_gib": 19.505859375
+          }
+        ],
+        "downtime_seconds": 0,
+        "known_gap_seconds": 0,
+        "unknown_gaps": 0,
+        "gaps": [],
+        "scope": "Gap between training-loop segment boundaries, including any restart setup; distinct from ledger process time."
+      },
+      "run_b": {
+        "records": [
+          {
+            "run_id": "run_b",
+            "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+            "scope": "training_loop_including_monitoring_and_checkpointing",
+            "start_targets": 0,
+            "event": "segment_start",
+            "utc": "2026-12-13T21:29:23.190787+00:00",
+            "elapsed_seconds": 0.0,
+            "runtime": {
+              "dtype": "bf16",
+              "attn_backend": "flash",
+              "loss_backend": "liger",
+              "device": "cuda",
+              "master_dtype": "fp32",
+              "compile": true,
+              "compile_mode": "max-autotune-no-cudagraphs",
+              "cuda_tf32": true
+            },
+            "code_revision": "99e2c6f5fc2e37847d8d04d65fea2436000d6d41",
+            "environment": {
+              "python": "3.12.12",
+              "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+              "packages": {
+                "torch": "2.8.0+cu128",
+                "flash-attn": "2.8.3.post1",
+                "liger-kernel": "0.8.4",
+                "numpy": "2.5.5"
+              },
+              "torch_version": "2.8.0+cu128",
+              "cuda_version": "12.8",
+              "gpu": {
+                "model": "NVIDIA GeForce RTX 3090",
+                "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+                "driver": "595.112.07"
+              },
+              "cpu": "x86_64",
+              "cpu_count": 12,
+              "ram_bytes": 50437332992,
+              "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b",
+              "storage_total_bytes": 171798691840,
+              "storage_free_bytes": 140312604672,
+              "torch_threads": 6,
+              "torch_interop_threads": 6
+            },
+            "setup_peaks": {
+              "peak_allocated_gib": 0.5598607063293457,
+              "peak_reserved_gib": 0.6015625
+            },
+            "peak_allocated_gib": 0.5598607063293457,
+            "peak_reserved_gib": 0.6015625
+          },
+          {
+            "run_id": "run_b",
+            "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+            "scope": "training_loop_including_monitoring_and_checkpointing",
+            "start_targets": 0,
+            "event": "segment_end",
+            "utc": "2026-12-14T03:26:18.615543+00:00",
+            "status": "completed",
+            "elapsed_seconds": 21415.446717086015,
+            "peak_allocated_gib": 19.247762203216553,
+            "peak_reserved_gib": 19.505859375
+          }
+        ],
+        "downtime_seconds": 0,
+        "known_gap_seconds": 0,
+        "unknown_gaps": 0,
+        "gaps": [],
+        "scope": "Gap between training-loop segment boundaries, including any restart setup; distinct from ledger process time."
+      }
+    },
+    "preprocessing_seconds": 6441.188801601005,
+    "peak_allocated_gib": {
+      "run_a": 19.247762203216553,
+      "run_b": 19.247762203216553
+    },
+    "peak_reserved_gib": {
+      "run_a": 19.505859375,
+      "run_b": 19.505859375
+    },
+    "known_allocated_gpu_hours": 16.551988560203277,
+    "attempts_with_unknown_cost": []
+  },
+  "environment": {
+    "gpu_model_and_uuid": {
+      "run_a": [
+        {
+          "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+          "model": "NVIDIA GeForce RTX 3090",
+          "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66"
+        }
+      ],
+      "run_b": [
+        {
+          "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+          "model": "NVIDIA GeForce RTX 3090",
+          "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66"
+        }
+      ]
+    },
+    "gpu_power_clock_policy": "not recorded",
+    "driver_cuda_pytorch": {
+      "run_a": [
+        {
+          "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+          "driver": "595.112.07",
+          "cuda": "12.8",
+          "pytorch": "2.8.0+cu128"
+        }
+      ],
+      "run_b": [
+        {
+          "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+          "driver": "595.112.07",
+          "cuda": "12.8",
+          "pytorch": "2.8.0+cu128"
+        }
+      ]
+    },
+    "package_versions_file": "tables/environment.json",
+    "cpu_ram_storage": {
+      "run_a": [
+        {
+          "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+          "cpu": "x86_64",
+          "cpu_count": 12,
+          "ram_bytes": 50437332992,
+          "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a",
+          "storage_total_bytes": 171798691840,
+          "storage_free_bytes": 149171097600
+        }
+      ],
+      "run_b": [
+        {
+          "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+          "cpu": "x86_64",
+          "cpu_count": 12,
+          "ram_bytes": 50437332992,
+          "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b",
+          "storage_total_bytes": 171798691840,
+          "storage_free_bytes": 140312604672
+        }
+      ]
+    },
+    "compile_and_thread_settings": {
+      "run_a": [
+        {
+          "segment_id": "8f66570214bb43a8a65eb6bf52bf55a4",
+          "compile": true,
+          "compile_mode": "max-autotune-no-cudagraphs",
+          "dtype": "bf16",
+          "master_dtype": "fp32",
+          "torch_threads": 6,
+          "torch_interop_threads": 6
+        }
+      ],
+      "run_b": [
+        {
+          "segment_id": "e73ebef4714e434d9be8128a88ceb041",
+          "compile": true,
+          "compile_mode": "max-autotune-no-cudagraphs",
+          "dtype": "bf16",
+          "master_dtype": "fp32",
+          "torch_threads": 6,
+          "torch_interop_threads": 6
+        }
+      ]
+    },
+    "per_training_run": {
+      "run_a": [
+        {
+          "python": "3.12.12",
+          "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+          "packages": {
+            "torch": "2.8.0+cu128",
+            "flash-attn": "2.8.3.post1",
+            "liger-kernel": "0.8.4",
+            "numpy": "2.5.5"
+          },
+          "torch_version": "2.8.0+cu128",
+          "cuda_version": "12.8",
+          "gpu": {
+            "model": "NVIDIA GeForce RTX 3090",
+            "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+            "driver": "595.112.07"
+          },
+          "cpu": "x86_64",
+          "cpu_count": 12,
+          "ram_bytes": 50437332992,
+          "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a",
+          "storage_total_bytes": 171798691840,
+          "storage_free_bytes": 149171097600,
+          "torch_threads": 6,
+          "torch_interop_threads": 6
+        }
+      ],
+      "run_b": [
+        {
+          "python": "3.12.12",
+          "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+          "packages": {
+            "torch": "2.8.0+cu128",
+            "flash-attn": "2.8.3.post1",
+            "liger-kernel": "0.8.4",
+            "numpy": "2.5.5"
+          },
+          "torch_version": "2.8.0+cu128",
+          "cuda_version": "12.8",
+          "gpu": {
+            "model": "NVIDIA GeForce RTX 3090",
+            "uuid": "GPU-05270201-780c-41bf-7cba-ddb2f7f0ad66",
+            "driver": "595.112.07"
+          },
+          "cpu": "x86_64",
+          "cpu_count": 12,
+          "ram_bytes": 50437332992,
+          "storage_path": "/workspace/FDS_PROJ_F/runs/track_f/training/run_b",
+          "storage_total_bytes": 171798691840,
+          "storage_free_bytes": 140312604672,
+          "torch_threads": 6,
+          "torch_interop_threads": 6
+        }
+      ]
+    }
+  },
+  "correctness_checks": [
+    {
+      "check": "preflight CPU suites, starter and frozen references",
+      "status": "completed",
+      "attempt_id": "22202657f6fc4e258da77cb683a775a0",
+      "log_path": "checks/preflight_22202657f6fc4e258da77cb683a775a0.log",
+      "command": "[\"bash\", \"/workspace/FDS_PROJ_F/experiments/track_f/bootstrap.sh\", \"/workspace/FDS_PROJ_F/runs/track_f/attempts/environment_0e14716528b94b3eb2866e88d438b3da/spec.json\"]",
+      "log_available": true
+    },
+    {
+      "check": "pilot interruption/resume",
+      "status": "passed",
+      "source": "/workspace/FDS_PROJ_F/runs/track_f/pilot_resume_verified.json",
+      "replayed_targets": 163840,
+      "segments": 2
+    }
+  ],
+  "limitations": [
+    "EN frozen L2 is the public development set. The Italian test is a document-disjoint split reserved by the team and evaluated only in the final stage, once per original/final A/final B checkpoint, without tuning on its results. No instructor-held-out test set was supplied; conclusions are labelled development-set results.",
+    "Single seed: preliminary",
+    "Interpretation and failure case require human review",
+    "Active count uses a full-vocabulary forward/one-PLE-row convention"
+  ]
+}

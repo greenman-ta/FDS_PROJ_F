@@ -1,0 +1,101 @@
+{
+  "experiment_id": "exp01_a_it100_s1337",
+  "run_id": "posthoc_multiblimp_run_a_150000000_733d420b7da440cab667d24dfb16a15d",
+  "protocol_id": "",
+  "evaluation_kind": "exploratory",
+  "analysis": "post_hoc_exploratory",
+  "declaration": "docs/TRACK_F_POSTHOC_MULTIBLIMP.md",
+  "posthoc_config_sha256": "f998dfbdeb259d9a113085dda1be1fbb4744c6e587dac8cef5f169ff64b7baeb",
+  "checkpoint": "/workspace/FDS_PROJ_F/runs/track_f/training/run_a/checkpoints/tokens_000150000000.pt",
+  "checkpoint_sha256": "7f553fed049c9107d72388a437f3d6366d004a5c9148e80b51f7eaa265a2aa48",
+  "dataset": "jumelet/multiblimp",
+  "dataset_name": "ita",
+  "dataset_revision": "de923efa8d2483d6b13364ee68e65308e990a991",
+  "split": "train",
+  "seconds": 27.973767138959374,
+  "en": {
+    "results": {}
+  },
+  "it": {
+    "step": 930,
+    "zero_shot": true,
+    "limit": null,
+    "truncated_requests": 0,
+    "results": {
+      "multiblimp_ita": {
+        "name": "multiblimp_ita",
+        "alias": "multiblimp_ita",
+        "sample_len": 2999,
+        "acc,none": 0.9089696565521841,
+        "acc_stderr,none": 0.005253539104446084,
+        "acc_norm,none": 0.8896298766255418,
+        "acc_norm_stderr,none": 0.005722879867943261
+      }
+    },
+    "raw_results": {
+      "n-samples": {
+        "multiblimp_ita": {
+          "original": 2999,
+          "effective": 2999
+        }
+      },
+      "configs": {
+        "multiblimp_ita": {
+          "task": "multiblimp_ita",
+          "dataset_path": "jumelet/multiblimp",
+          "dataset_name": "ita",
+          "dataset_kwargs": {
+            "revision": "de923efa8d2483d6b13364ee68e65308e990a991"
+          },
+          "test_split": "train",
+          "doc_to_text": "",
+          "doc_to_target": 0,
+          "unsafe_code": false,
+          "doc_to_choice": "{{[sen,wrong_sen]}}",
+          "description": "",
+          "target_delimiter": "",
+          "fewshot_delimiter": "\n\n",
+          "fewshot_config": {
+            "sampler": "default",
+            "split": null,
+            "process_docs": null,
+            "fewshot_indices": null,
+            "samples": null,
+            "doc_to_text": "",
+            "doc_to_choice": "{{[sen,wrong_sen]}}",
+            "doc_to_target": 0,
+            "gen_prefix": null,
+            "fewshot_delimiter": "\n\n",
+            "target_delimiter": ""
+          },
+          "num_fewshot": 0,
+          "metric_list": [
+            {
+              "metric": "acc",
+              "aggregation": "mean",
+              "higher_is_better": true
+            },
+            {
+              "metric": "acc_norm",
+              "aggregation": "mean",
+              "higher_is_better": true
+            }
+          ],
+          "output_type": "multiple_choice",
+          "repeats": 1,
+          "should_decontaminate": false,
+          "metadata": {
+            "version": 0,
+            "config_source": "inline"
+          }
+        }
+      },
+      "versions": {
+        "multiblimp_ita": 0
+      },
+      "n-shot": {
+        "multiblimp_ita": 0
+      }
+    }
+  }
+}

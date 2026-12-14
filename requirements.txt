@@ -6,3 +6,4 @@ datasets==5.0.1
 tqdm>=4.66
 huggingface_hub>=0.24
 matplotlib>=3.8
+pytest>=8

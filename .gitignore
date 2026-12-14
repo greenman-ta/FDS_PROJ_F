@@ -14,3 +14,9 @@ __pycache__/
 *.part
 ~$*
 # Supplied small baseline figures and JSON records remain versioned.
+
+# Keep small Track F submission assets; large archives remain local.
+*.tar
+*.tar.gz
+*.zip
+/results/track_f/**/*.pt
