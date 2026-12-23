@@ -47,7 +47,7 @@ A/B `resolved_config.json`, `execution.jsonl`, `training.jsonl`, registries, sou
 
 ## Results and download
 
-The fixed results directory is printed at every mode's start and end: `results/track_f/`. It includes `README.md`, `PROPOSAL.md`, `REPORT.md`, `result.draft.json`, `plan.json`, `ledger.csv`, `tables/`, `plots/`, `demo/generations.json`, `checkpoints.md`, and `SHA256SUMS`. Small submission assets are versionable; model weights and archives are ignored by Git.
+The fixed results directory is printed at every mode's start and end: `results/track_f/`. It includes `README.md`, `PROPOSAL.md`, `TECHNICAL_REPORT.md`, `result.draft.json`, `plan.json`, `ledger.csv`, `tables/`, `plots/`, `demo/generations.json`, `checkpoints.md`, and `SHA256SUMS`. Small submission assets are versionable; model weights and archives are ignored by Git.
 
 ```bash
 bash experiments/run_track_f.sh report --plan runs/track_f/plan.json

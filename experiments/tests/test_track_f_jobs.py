@@ -105,7 +105,7 @@ def test_finalize_closed_ledger_and_archive_is_restartable(tmp_path):
     repo=tmp_path/'repo';work=repo/'runs/track_f';work.mkdir(parents=True)
     output=repo/'results/track_f';output.mkdir(parents=True)
     atomic_json(output/'result.draft.json',{'training':{},'timing':{},'limitations':['Some attempt costs unknown']})
-    (output/'REPORT.md').write_text('# Fixture report\n')
+    (output/'TECHNICAL_REPORT.md').write_text('# Fixture report\n')
     ledger=Ledger(work/'ledger.csv');row=ledger.start(mode='full',phase='package')
     ledger.finish(row,'completed',3600,allocated_gpu=True,decision='continue')
     atomic_json(work/'state.json',{'phases':{}})

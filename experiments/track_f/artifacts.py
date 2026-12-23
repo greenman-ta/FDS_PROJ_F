@@ -29,7 +29,7 @@ def finalize_results(repo, work):
     draft['timing']['attempts_with_unknown_cost'] = unknown
     draft['timing']['preprocessing_seconds'] = sum(float(row['wall_seconds']) for row in rows if row['phase'] == 'corpus' and row['wall_seconds'] != '')
     atomic_json(draft_path, draft)
-    report = output / "REPORT.md"
+    report = output / "TECHNICAL_REPORT.md"
     marker = '\n<!-- final-ledger -->\n'
     text = report.read_text().split(marker)[0]
     text += marker + f"\nFinal ledger snapshot: {known:.6f} known allocated GPU-hours; unknown-cost attempts: {unknown or 'none'}. "

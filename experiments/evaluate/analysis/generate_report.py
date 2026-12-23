@@ -581,7 +581,7 @@ def generate_track_f_report(
         "",
     ])
 
-    report_path = output_dir / "REPORT.md"
+    report_path = output_dir / "TECHNICAL_REPORT.md"
     report_path.write_text(
         "\n".join(lines),
         encoding="utf-8",

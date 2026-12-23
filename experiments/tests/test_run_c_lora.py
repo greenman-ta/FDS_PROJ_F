@@ -325,11 +325,11 @@ def test_summary_and_package_for_original_a_b_c(tmp_path, monkeypatch, chosen):
     output = Path(result['results_dir'])
     summary = read_json(output / 'summary.json')
     assert summary['source_run'] == chosen and read_json(world.work / 'configs/run_c.json')['include_english'] is (chosen == 'run_b')
-    assert f"run {chosen[-1].upper()}'s configuration" in (output / 'REPORT.md').read_text()
+    assert f"run {chosen[-1].upper()}'s configuration" in (output / 'TECHNICAL_REPORT.md').read_text()
     assert set(summary['final']) == {'baseline', 'run_a', 'run_b', 'run_c'}
     assert summary['final']['run_c']['multiblimp_acc'] == pytest.approx(.664)
     assert summary['parameters_run_c']['lora']['rank'] == 2 and summary['allocated_gpu_hours']['run_c_lora'] == pytest.approx(1.0)
-    for name in ('REPORT.md', 'TRACK_F_RUN_C_LORA.md', 'run_c.json', 'demo/generations_run_c.json',
+    for name in ('TECHNICAL_REPORT.md', 'TRACK_F_RUN_C_LORA.md', 'run_c.json', 'demo/generations_run_c.json',
                  'tables/it_gain_vs_en_forgetting.csv', 'tables/training_curves.csv', 'tables/benchmark_metrics.csv',
                  'tables/multiblimp_ita.csv', 'tables/faq_by_checkpoint.csv', 'plots/multiblimp_acc.png',
                  'plots/curve_it_ce.png', 'plots/curve_en_ce.png', 'plots/it_gain_vs_en_forgetting.png'):
@@ -345,7 +345,7 @@ def test_summary_and_package_for_original_a_b_c(tmp_path, monkeypatch, chosen):
     assert final['sha256'] == sha256_file(Path(final['package']))
     with tarfile.open(final['package']) as archive:
         names = set(archive.getnames())
-    assert 'results/track_f/extra/run_c_lora/REPORT.md' in names and 'runs/track_f/ledger.csv' in names
+    assert 'results/track_f/extra/run_c_lora/TECHNICAL_REPORT.md' in names and 'runs/track_f/ledger.csv' in names
     assert any(name.startswith('runs/track_f/training/run_c/checkpoints/adapters/') for name in names)
     assert 'runs/track_f/attempts/eval_run_c_64/evaluation/evaluation.json' in names
     assert 'runs/track_f/attempts/test_run_c/evaluation/italian_test_loss.json' in names

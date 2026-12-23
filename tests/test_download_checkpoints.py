@@ -10,9 +10,9 @@ import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from download_checkpoints import download_checkpoint, release_url
-from verify_artifacts import CHECKPOINT_FILES
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
+    from download_checkpoints import download_checkpoint, release_url
+    from verify_artifacts import CHECKPOINT_FILES
 
 
 class CheckpointDownloadTests(unittest.TestCase):

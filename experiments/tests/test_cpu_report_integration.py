@@ -111,7 +111,7 @@ def test_tiny_training_resume_to_report(tmp_path):
     ledger=Ledger(work/'ledger.csv');row=ledger.start(mode='test',phase='synthetic_cpu',code_revision='fixture')
     ledger.finish(row,'completed',1,allocated_gpu=False,decision='continue')
     result=build_bundle(repo,work,{'benchmark_milestones':[32,64],'hypothesis':'synthetic integration fixture'})
-    text=(result/'REPORT.md').read_text()
+    text=(result/'TECHNICAL_REPORT.md').read_text()
     assert 'Text answers' in text and 'Letters' in text
     assert '## Primary criterion' in text
     assert 'A succeeds: **no**' in text and 'Replay is useful: **no**' in text

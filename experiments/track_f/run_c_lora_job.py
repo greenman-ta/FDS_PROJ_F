@@ -421,7 +421,7 @@ def summarize(repo, work, plan, attempt):
               "effective step on the weights; Liu, Wang and Zhang 2026 (arXiv:2605.06654) show single-learning-rate "
               "comparisons of LoRA and full fine-tuning can reverse. Read the full curves, not one point.",
               "- MultiBLiMP-ita is post hoc for every run (docs/TRACK_F_POSTHOC_MULTIBLIMP.md).", ""]
-    (output / "REPORT.md").write_text("\n".join(lines))
+    (output / "TECHNICAL_REPORT.md").write_text("\n".join(lines))
     demo_dir = output / "demo"; demo_dir.mkdir()
     shutil.copyfile(phases["demo_c"]["generations_path"], demo_dir / "generations_run_c.json")
     shutil.copyfile(repo / spec["declaration"], output / Path(spec["declaration"]).name)

@@ -494,7 +494,7 @@ def build_bundle(repo, work, plan):
                              "Active count uses a full-vocabulary forward/one-PLE-row convention", *(["Some attempt costs unknown"] if unknown_costs else [])]
     (output / "result.draft.json").write_text(json.dumps(draft, indent=2) + "\n")
     inventory = ["# Track F results", "", f"Raw evidence: {work}", "Regenerate with: python -m experiments.run_track_f report --plan results/track_f/plan.json", "",
-                 "REPORT.md: metrics and interpretation placeholders; result.draft.json: structured evidence; ledger.csv: all attempts.",
+                 "TECHNICAL_REPORT.md: metrics and interpretation placeholders; result.draft.json: structured evidence; ledger.csv: all attempts.",
                  "tables/: machine-readable inputs; plots/: curves; demo/: fixed prompts and outputs; checkpoints.md: artifacts and loading.", "",
                  "| Phase | Evidence |", "|---|---|"]
     inventory += [f"| {name} | {item.get('result_path', item['status'])} |" for name,item in state['phases'].items()]

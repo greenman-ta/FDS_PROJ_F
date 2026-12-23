@@ -607,7 +607,7 @@ def test_generate_report_cli_with_training_curves(
         calls.append(kwargs)
         output = Path(kwargs["output_dir"])
         output.mkdir(parents=True, exist_ok=True)
-        report = output / "REPORT.md"
+        report = output / "TECHNICAL_REPORT.md"
         report.write_text(
             "# Track F scientific report\n",
             encoding="utf-8",
@@ -707,7 +707,7 @@ def test_generate_report_cli_with_training_curves(
     generate_report.main()
     assert len(calls) == 1
     assert calls[0]["summary_path"] == summary_path
-    report_path = output_dir / "REPORT.md"
+    report_path = output_dir / "TECHNICAL_REPORT.md"
     markdown = report_path.read_text(encoding="utf-8")
     assert "## Continued pretraining learning curves" in markdown
     for language in ("it", "en"):

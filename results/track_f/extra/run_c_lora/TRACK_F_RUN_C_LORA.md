@@ -77,7 +77,7 @@ Every step is a ledger attempt (mode `run_c_lora`, or `posthoc_multiblimp` for s
 GPU time is recorded automatically. Completed steps are skipped on restart.
 
 Results: `results/track_f/extra/run_c_lora/`
-- `REPORT.md`, `summary.json`;
+- `TECHNICAL_REPORT.md`, `summary.json`;
 - `tables/`: losses at every checkpoint, the Italian gain versus English forgetting table,
   training curves, benchmarks, FAQ by prompt and MultiBLiMP-ita;
 - `plots/`;

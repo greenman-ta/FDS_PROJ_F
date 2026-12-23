@@ -275,7 +275,7 @@ def test_training_curves_can_be_embedded_in_report(tmp_path):
     output_dir = tmp_path / "report"
     curve_dir = output_dir / "training_curves"
     plots = plot_training_curves(csv_path, curve_dir)
-    report_path = output_dir / "REPORT.md"
+    report_path = output_dir / "TECHNICAL_REPORT.md"
     lines = ["# Scientific evaluation report", ""]
 
     for plot in plots:

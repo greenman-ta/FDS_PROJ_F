@@ -720,7 +720,7 @@
     "Active count uses a full-vocabulary forward/one-PLE-row convention",
     "MultiBLiMP-ita is a post-hoc descriptive analysis; Run C is an exploratory addition with one seed, one learning rate and one rank. Neither enters the primary A/B verdict.",
     "Run C raw per-attempt evaluation outputs, including its standalone reserved-test record, were not retained (packaging defect, since fixed); its scores come from the saved summary and tables. See docs/TRACK_F_EVIDENCE_AVAILABILITY.md.",
-    "FAQ is at chance for every model; at this scale its official unnormalised metric reflects answer-length and answer-position biases (post-hoc diagnostic in REPORT.md).",
+    "FAQ is at chance for every model; at this scale its official unnormalised metric reflects answer-length and answer-position biases (post-hoc diagnostic in TECHNICAL_REPORT.md).",
     "Absolute /workspace/FDS_PROJ_F paths are historical provenance; inside the archives they map to runs/track_f/."
   ],
   "primary_criteria": {
@@ -735,10 +735,10 @@
       "run_a": 1.5201454535126686,
       "run_b": 0.29078488051891327
     },
-    "note": "Strict comparisons, single seed 1337, development-set results. See REPORT.md, Primary criterion."
+    "note": "Strict comparisons, single seed 1337, development-set results. See TECHNICAL_REPORT.md, Primary criterion."
   },
-  "interpretation": "REPORT.md, section Interpretation",
-  "failure_case": "Evalita-LLM FAQ at chance for every model (official metric); diagnosis in REPORT.md, section Interpretation.",
+  "interpretation": "TECHNICAL_REPORT.md, section Interpretation",
+  "failure_case": "Evalita-LLM FAQ at chance for every model (official metric); diagnosis in TECHNICAL_REPORT.md, section Interpretation.",
   "next_experiment": "Learning-rate sweep for the LoRA adapters on 150M-target pilots, then one full run; with more budget, seeds 1338 and 1339 for A and B.",
   "additions": {
     "posthoc_multiblimp_ita": {

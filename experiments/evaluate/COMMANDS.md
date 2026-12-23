@@ -143,7 +143,7 @@ python -m experiments.evaluate.analysis.generate_report \
 
 This creates:
 
-- `REPORT.md`, following `templates/REPORT.md`.
+- `TECHNICAL_REPORT.md`, following `templates/REPORT.md`.
 - `loss_comparison.csv` and CE/PPL plots.
 - Benchmark plots separated by evaluation kind.
 
@@ -231,7 +231,7 @@ python -m experiments.evaluate.analysis.generate_report \
   --output OUTPUT_DIR/final_report
 ```
 The output includes:
-- `REPORT.md` containing CE/PPL, benchmark results, sample counts
+- `TECHNICAL_REPORT.md` containing CE/PPL, benchmark results, sample counts
   when available, tokenizer statistics, provenance and run statuses.
 - `loss_comparison.csv` and CE/PPL plots.
 - Benchmark plots separated by evaluation kind.
@@ -399,7 +399,7 @@ Add the following option to the existing complete-report command:
 ```
 The complete report still requires `--summary`, `--output`,
 `--benchmark-csv` and `--tokenizer-json`.
-The four curves are added to `REPORT.md`, alongside the existing endpoint loss comparisons and benchmark figures.
+The four curves are added to `TECHNICAL_REPORT.md`, alongside the existing endpoint loss comparisons and benchmark figures.
 
 Monitoring results are development measurements, not reserved Italian test measurements.
 

@@ -17,7 +17,7 @@ Trainable (adapters): 11,501,568. Total during training: 157,997,584 (within ±1
 
 ## Cost and throughput
 
-Allocated GPU-hours, run C workflow: 6.698; MultiBLiMP post hoc: 0.173.
+The final ledger records 6.709 allocated GPU-hours for the complete Run C workflow, including summary generation and packaging (6.698 before these steps). The separate post-hoc MultiBLiMP workflow used 0.173 GPU-hours.
 
 | Run | CPT + replayed targets / loop second | Peak allocated GiB |
 |---|---:|---:|

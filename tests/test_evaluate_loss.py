@@ -11,11 +11,10 @@ import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
-import evaluate_loss
-from model import MiniPLE, MiniPLEConfig
-from train import MemmapTokenLoader, evaluate
+with patch.object(sys, "path", [str(ROOT / "scripts"), str(ROOT), *sys.path]):
+    import evaluate_loss
+    from model import MiniPLE, MiniPLEConfig
+    from train import MemmapTokenLoader, evaluate
 
 
 class ValidationContractTests(unittest.TestCase):

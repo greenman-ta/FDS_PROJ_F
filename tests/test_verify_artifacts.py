@@ -6,10 +6,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-sys.path.insert(0, str(SCRIPTS))
-from verify_artifacts import CHECKPOINT_FILES, MANIFESTS, verify_manifest
+with patch.object(sys, "path", [str(SCRIPTS), *sys.path]):
+    from verify_artifacts import CHECKPOINT_FILES, MANIFESTS, verify_manifest
 
 
 def record(payload):

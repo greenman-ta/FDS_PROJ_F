@@ -100,13 +100,13 @@ Italian gain against English forgetting at each checkpoint (up and left is bette
 | Evalita FAQ (mean of 6 prompts) | .260 | .268 | .269 | .263 |
 | MultiBLiMP-ita | .572 | .953 | .952 | .890 |
 
-Final checkpoints, zero-shot accuracy; differences of about 2 points or less are noise. MultiBLiMP-ita (Italian grammar) over training:
+These are zero-shot scores at the final checkpoints. We use normalized accuracy for HellaSwag and ARC-Challenge and accuracy for the other tasks. The per-run tables show changes in percentage points calculated from the displayed scores. Interpret small differences cautiously given benchmark uncertainty and the single training seed. MultiBLiMP-ita (Italian grammar) over training:
 
 ![MultiBLiMP-ita accuracy of the three runs](results/track_f/extra/run_c_lora/plots/multiblimp_acc.png)
 
-- Runs A and B learn Italian equally well; Run B loses far less English.
-- Run C forgets the least English but learns clearly less Italian.
-- Evalita FAQ stays at chance for every model, so we added MultiBLiMP-ita.
+- A and B achieve similar Italian test losses. B retains 98.5% of A’s reduction in Italian test CE and reduces the increase in English CE by 80.9% relative to A.
+- C retains English best among the adapted models. Compared with B, it reduces the increase in English CE by 46.4% and retains 84.3% of the Italian test CE reduction.
+- FAQ scores stayed near chance for the original model and A, motivating the additional MultiBLiMP-ita evaluation.
 
 ## Demonstrations
 
@@ -123,11 +123,11 @@ The original drifts into English or Spanish or repeats itself; the adapted model
 
 ## Conclusion: we choose Run B
 
-Run B is the best balance: almost all of Run A's Italian (test loss 1.888 against 1.854) with a fifth of its English forgetting (+0.29 against +1.52). Run C keeps more English but learns too little Italian. Results are single-seed and therefore preliminary.
+Run B is the best balance: almost all of Run A's Italian (test loss 1.888 against 1.854) with a fifth of its English forgetting (+0.29 against +1.52). Compared with B, C used 92.1% fewer trainable parameters and took 12.9% less training time at the same token budget, but its Italian test CE was higher (2.244). Results are single-seed and therefore preliminary.
 
 ## Repository
 
-- [Full report](results/track_f/REPORT.md) and [proposal](docs/TRACK_F_PROPOSAL.md)
+- [Technical report](results/track_f/TECHNICAL_REPORT.md) and [proposal](docs/TRACK_F_PROPOSAL.md)
 - Results: [results/track_f/](results/track_f/) (Run C in `extra/run_c_lora/`, MultiBLiMP-ita in `post_hoc/multiblimp_ita/`)
 - Weights: release [track-f-v1](https://github.com/greenman-ta/FDS_PROJ_F/releases/tag/track-f-v1)
 - Code: [experiments/](experiments/); how to run: [runbook](docs/TRACK_F_RUNBOOK.md)
